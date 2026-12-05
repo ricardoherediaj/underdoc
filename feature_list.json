@@ -113,13 +113,17 @@
       "area": "brown",
       "title": "Brown fails fast when the slop gate cannot run",
       "user_visible_behavior": "With the slop gate enabled and the harness path missing or invalid, Brown stops at startup with a clear error.",
-      "status": "not_started",
+      "status": "passing",
       "verification": [
         "Unit test: gate enabled + missing path raises at startup before any node runs",
         "Unit test: gate enabled + path without checks/check.py raises at startup",
         "Unit test: gate disabled starts normally"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-05: tests/brown/workflows/test_slop_gate_startup.py, run with `uv run --package brown pytest -q tests/brown/workflows/test_slop_gate_startup.py tests/brown/gates/test_slop_gate.py` from packages/brown: 11 passed. test_gate_enabled_without_a_harness_path_fails_when_the_graph_is_built[None] and [\"\"] (InvalidConfigurationException from build_generate_article_workflow, before any node runs), test_gate_enabled_without_check_py_fails_when_the_graph_is_built (path exists but has no checks/check.py), test_gate_disabled_builds_the_graph_normally.",
+        "2026-12-05: `uv run --package brown pytest -q` from packages/brown: 322 passed, 3 skipped.",
+        "2026-12-05: `./init.sh --quick` from the repo root: Baseline OK (Brown 322 passed, 3 skipped; feature list, ruff and certification checks ran)."
+      ],
       "certification": [],
       "depends_on": [
         "s0-003",
