@@ -518,11 +518,13 @@
       "area": "certification",
       "title": "README rewritten from the Part 4 template",
       "user_visible_behavior": "The README follows the course template with every placeholder filled, setup steps, env vars, Cursor JSON config, required and custom feature lists.",
-      "status": "not_started",
+      "status": "passing",
       "verification": [
         "make cert-check reports the README items OK (template sections, no placeholders, Architecture >= 250 words, Cursor JSON)"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-05 make cert-check (uv run python scripts/check_certification.py --strict): README follows course template OK (README complete); Cursor MCP config OK (Cursor config runs src.server). Architecture & System Design measures 363 words (minimum 250). The strict command still exits 1 on 3 unrelated items: no secrets in committable files (pre-existing Brown eval dataset URL false positives), HITL MCP prompt (s3-003) and custom features (2/4)."
+      ],
       "certification": [
         "mandatory:readme",
         "mandatory:no-secrets"
@@ -530,7 +532,7 @@
       "depends_on": [
         "s3-001"
       ],
-      "notes": ""
+      "notes": "The course Part 4 README template text was not found in the course repo checkout, so the sections follow scripts/check_certification.py README_SECTIONS and each was filled from this repo. The no-secrets failure lists packages/brown eval dataset files whose URLs contain 'sk-decomposition...' (regex false positive), outside this feature's boundary."
     },
     {
       "id": "cert-002",
