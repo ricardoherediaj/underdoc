@@ -38,9 +38,15 @@ COPY --chown=underdoc:underdoc voice/ /app/voice/
 
 USER underdoc
 
+# In the container the default is HTTP on all interfaces, so Cloud Run can reach it.
+# The port comes from Cloud Run's PORT variable (8000 when unset); flags still override.
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH="/app" \
-    PYTHONUNBUFFERED=1
+    PYTHONUNBUFFERED=1 \
+    UNDERDOC_TRANSPORT=http \
+    UNDERDOC_HOST=0.0.0.0
 
-# Default command: the MCP server over stdio (same entry point as `uv run python -m src.server`).
+EXPOSE 8000
+
+# Entry point shared with local use: `uv run python -m src.server` (stdio) or HTTP inside the image.
 CMD ["python", "-m", "src.server"]
