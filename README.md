@@ -1,14 +1,14 @@
-# Underdoc
+<div align="center">
 
-I write The Underdoc, a newsletter about AI engineering, data and changing careers into tech. The posts have to sound like me, and a generic model does not sound like anyone. Underdoc is the writing system I built for myself: I approve an idea, Nova researches it, Brown writes it against rules measured from my 26 published posts, and the server puts it in Substack as a draft. I still publish by hand. It is also my capstone for the Agentic AI Engineering course (Part 4 certification).
+<img src="docs/assets/underdoc-header.png" alt="the underdoc." width="520">
 
-## Project Overview
+Turns an approved post idea into a Substack draft in my voice that invents nothing.
 
-1. I pick the idea and write the brief: the angle, the structure and the sources.
-2. Nova researches the brief and writes `research.md`, one source per claim.
-3. I approve the angle and the structure in my MCP client before a paragraph exists.
-4. Brown writes and reviews the draft against the voice rules in `voice/`.
-5. The server uploads the images and creates the Substack draft. Nothing in this repo can publish it.
+[![CI](https://img.shields.io/github/actions/workflow/status/ricardoherediaj/underdoc/ci.yml?branch=main&style=flat-square&color=black)](https://github.com/ricardoherediaj/underdoc/actions/workflows/ci.yml)
+![Python 3.14](https://img.shields.io/badge/python-3.14-black?style=flat-square)
+[![License: MIT](https://img.shields.io/badge/license-MIT-black?style=flat-square)](LICENSE)
+
+</div>
 
 ```mermaid
 flowchart LR
@@ -21,6 +21,25 @@ flowchart LR
     brown --> draft[Substack draft]
     draft --> publish[I publish by hand]
 ```
+
+## How it works
+
+1. `post_angle_and_structure` loads the voice rules and the bucket's structure reference, then asks the client LLM for an angle and a structure.
+2. `approve_angle_and_structure` sends that proposal to me through MCP elicitation. Only `approved` lets the chain continue.
+3. Brown writes the draft with the voice rules, and the gates in `voice/checks/check.py` check it: eight deterministic rules, stdlib only.
+4. `create_substack_draft` uploads every image the body references and creates the draft. There is no publish method.
+
+## What it does
+
+- I pick the idea and write the brief: the angle, the structure and the sources.
+- Nova researches it and writes `research.md`, with a source for every claim.
+- I approve the angle and the structure in my MCP client before a paragraph exists.
+- Brown writes and reviews the draft against the voice rules in `voice/`.
+- The server uploads the images and creates the Substack draft. Publishing stays manual.
+
+## Project Overview
+
+I write The Underdoc, a newsletter about AI engineering, data and changing careers into tech. The posts have to sound like me, and a generic model does not sound like anyone. Underdoc is the writing system I built for myself, and it is also my capstone for the Agentic AI Engineering course (Part 4 certification).
 
 Today the server, the 42 voice resources, the approval prompt and the Substack draft tool are built and tested offline. Nobody has run a full post through the chain in an interactive client yet, and the Substack cookie has not been tried from the cloud. Evals, Opik tracing, Descope auth and the Cloud Run deployment are planned. The list with commands and evidence is in [feature_list.json](feature_list.json).
 
@@ -52,6 +71,18 @@ underdoc/
 ├── Dockerfile init.sh      # container image and baseline script
 └── Makefile                # `make help` lists every command
 ```
+
+## Stack
+
+| Layer | What it is |
+| --- | --- |
+| FastMCP | The `src/` server: the voice resources, the prompt and the tools. |
+| LangGraph | Brown's writing workflow: generate, edit and selected-text graphs. |
+| uv and Python 3.14 | One workspace, one lockfile, Python 3.14.0 from `.python-version`. |
+| Postgres | Nova's research state, through SQLAlchemy and Alembic. |
+| ruff, pre-commit, Docker | Lint, format and the container image. CI runs ruff. |
+| Voice gate suite | `voice/checks/check.py`, eight deterministic checks, stdlib only. |
+| MCP client | Cursor or Claude Code, from the configs in the repo. |
 
 ## Features
 
