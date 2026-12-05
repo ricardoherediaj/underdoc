@@ -9,11 +9,12 @@ def register_mcp_prompts(mcp: FastMCP) -> None:
     """Register all MCP prompts with the server instance."""
 
     @mcp.prompt(name="post_angle_and_structure", tags={"hitl", "voice"})
-    def post_angle_and_structure(idea: str, bucket: str = "builds", examples: str = "") -> str:
+    def post_angle_and_structure(request: str) -> str:
         """Turn an approved post idea into an angle and structure, approved by Ricardo before any writing.
 
-        Loads the voice rules, the bucket's structure reference and corpus examples into context.
-        `bucket` is builds, explainers, bridge or field-notes; `examples` is a comma-separated list
-        of corpus post names (see voice://corpus), defaulting to the two most recent posts.
+        `request` is the post idea as free text, with optional `bucket:<slug>` (builds, explainers,
+        bridge or field-notes; default builds) and `examples:<a,b>` (corpus post names, see
+        voice://corpus; default the two most recent posts) words. Loads the voice rules, the
+        bucket's structure reference and corpus examples into context.
         """
-        return _post_angle_and_structure_prompt(idea, bucket, examples)
+        return _post_angle_and_structure_prompt(request)

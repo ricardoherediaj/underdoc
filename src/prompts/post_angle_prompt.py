@@ -3,6 +3,11 @@
 The prompt inlines the voice resources it needs (Context-Augmented Generation), because most MCP
 clients do not load resources on their own: the skill rules, the structure reference for the
 post's bucket and a few corpus posts as voice examples. Each block names its voice:// URI.
+
+The prompt takes one free-text `request` because clients disagree on how to pass arguments. Claude
+Code splits the text after the command on whitespace, ignores quotes, maps the words to the
+declared arguments in order and drops the rest, so a sentence-long idea never reaches a second
+argument intact. Options are therefore `bucket:<slug>` and `examples:<a,b>` words inside the request.
 """
 
 from pathlib import Path
@@ -15,7 +20,21 @@ BUCKET_STRUCTURES = {
     "bridge": "conceptual-post-structure.md",
     "field-notes": "conceptual-post-structure.md",
 }
+DEFAULT_BUCKET = "builds"
 DEFAULT_EXAMPLES = 2
+
+
+def parse_request(request: str) -> tuple[str, str, str]:
+    """Split a free-text request into (idea, bucket, examples); `bucket:` and `examples:` words are options."""
+    options = {"bucket": DEFAULT_BUCKET, "examples": ""}
+    words = []
+    for word in request.split():
+        key, sep, value = word.partition(":")
+        if sep and key.lower() in options:
+            options[key.lower()] = value
+        else:
+            words.append(word)
+    return " ".join(words), options["bucket"], options["examples"]
 
 
 def voice_context(root: Path, bucket: str, examples: list[str]) -> list[Path]:
@@ -36,8 +55,9 @@ def voice_context(root: Path, bucket: str, examples: list[str]) -> list[Path]:
     return files
 
 
-def post_angle_and_structure_prompt(idea: str, bucket: str = "builds", examples: str = "") -> str:
+def post_angle_and_structure_prompt(request: str) -> str:
     """Walk an approved post idea through angle and structure, with Ricardo's approval before any writing."""
+    idea, bucket, examples = parse_request(request)
     root = voice.voice_dir()
     chosen = [name.strip() for name in examples.split(",") if name.strip()]
     blocks = [
@@ -46,8 +66,13 @@ def post_angle_and_structure_prompt(idea: str, bucket: str = "builds", examples:
     return f"""You are helping Ricardo turn an approved post idea into a Substack draft for The Underdoc.
 The draft must sound like him and invent nothing: every claim comes from the idea, his material or the research.
 
-Post idea: {idea}
+Post idea: {idea or "(none received)"}
 Bucket: {bucket}
+
+Some clients pass only the first word of the request (Claude Code splits it on whitespace). If the idea above looks
+cut off or is missing, the post idea is the full text Ricardo typed after the command; use that text, without any
+`bucket:` or `examples:` words. The bucket and the voice context below are what the server loaded. If his text asks
+for a different bucket or other examples, stop and tell him to put that option first, right after the command.
 
 Follow these steps in order. Do not skip ahead.
 
