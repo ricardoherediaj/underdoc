@@ -427,20 +427,24 @@
       "area": "quality",
       "title": "ruff + pre-commit + Dockerfile",
       "user_visible_behavior": "Lint, format and container build run locally and in CI.",
-      "status": "not_started",
+      "status": "passing",
       "verification": [
         "pre-commit run --all-files passes",
         "docker build succeeds",
         "CI runs ruff check and ruff format --check"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-05 uv run pre-commit run --all-files: ruff check Passed, ruff format Passed, 0 files modified. The hooks are pinned to ruff-pre-commit v0.17.2 (same as the ruff dev dependency) and skip packages/ and voice/ with a hook-level exclude, matching the root ruff extend-exclude that CI applies",
+        "2026-12-05 docker build -t underdoc:local .: success (multi-stage, uv on python:3.14-slim, only the underdoc package synced from the workspace lockfile). Smoke test: docker run --rm -i underdoc:local < /dev/null printed \"Starting MCP server 'underdoc' with transport 'stdio'\" and exited 0",
+        "2026-12-05 CI runs ruff check and ruff format --check: .github/workflows/ci.yml QA (ruff) job runs `uv run --no-sync ruff format --check .` and `uv run --no-sync ruff check .`; the latest main run 41363184383 (2026-11-01, commit 9e5577d) shows the QA (ruff) job conclusion success. The workflow was not edited"
+      ],
       "certification": [
         "custom:code-quality-ci-docker"
       ],
       "depends_on": [
         "s0-006"
       ],
-      "notes": ""
+      "notes": "Adds .pre-commit-config.yaml (ruff-check + ruff-format), pre-commit as a dev dependency, and a root Dockerfile + .dockerignore that build the src/ server with uv on Python 3.14 and run it over stdio. No HTTP transport, auth or deployment settings: s4-002 and s4-003 own those."
     },
     {
       "id": "s4-002",

@@ -1,0 +1,13 @@
+# Ruff hooks only: they read the [tool.ruff] configuration from pyproject.toml.
+# Keep the ruff version in sync with the ruff dev dependency (pyproject.toml) and CI.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.2
+    hooks:
+      # Skip exactly what CI skips (root [tool.ruff] extend-exclude). A hook-level
+      # exclude is used because --force-exclude resolves packages/brown's own ruff
+      # configuration for explicit paths, so the root extend-exclude would not apply.
+      - id: ruff-check
+        exclude: ^(packages|voice)/
+      - id: ruff-format
+        exclude: ^(packages|voice)/
