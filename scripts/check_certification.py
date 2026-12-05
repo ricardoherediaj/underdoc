@@ -8,8 +8,15 @@ import sys
 from pathlib import Path
 
 CUSTOM_REQUIRED = 4
+# The sk- pattern requires a token start: words like "task-decomposition" contain "sk-" but are not keys.
 SECRET_PATTERNS = [
-    re.compile(p) for p in (r"sk-[A-Za-z0-9_-]{16,}", r"AIza[0-9A-Za-z_-]{20,}", r"ghp_[A-Za-z0-9]{20,}", r"-----BEGIN [A-Z ]*PRIVATE KEY")
+    re.compile(p)
+    for p in (
+        r"(?<![A-Za-z0-9])sk-[A-Za-z0-9_-]{16,}",
+        r"AIza[0-9A-Za-z_-]{20,}",
+        r"ghp_[A-Za-z0-9]{20,}",
+        r"-----BEGIN [A-Z ]*PRIVATE KEY",
+    )
 ]
 PLACEHOLDER = re.compile(r"\[[^\]\n]+\](?!\()")
 LAYOUT = (

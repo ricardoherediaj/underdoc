@@ -1,5 +1,6 @@
 import json
 import subprocess
+from pathlib import Path
 
 import check_certification
 
@@ -65,6 +66,59 @@ def test_clean_repo_has_no_secrets(tmp_path):
     (tmp_path / "a.txt").write_text("nothing here\n")
     tracked(tmp_path)
     assert check_certification.check_secrets(tmp_path)[0]
+
+
+def test_task_decomposition_url_is_not_a_secret(tmp_path):
+    init_repo(tmp_path)
+    url = "https://www.amazon.science/blog/how-task-decomposition-and-smaller-llms-can-make-ai-more-affordable"
+    (tmp_path / "research.md").write_text(f"### Source [11]: {url}\n")
+    tracked(tmp_path)
+    assert check_certification.check_secrets(tmp_path)[0]
+
+
+def test_real_brown_eval_data_has_no_secret_patterns():
+    brown = Path(__file__).resolve().parent.parent / "packages" / "brown"
+    roots = (brown / "inputs" / "evals" / "dataset" / "data", brown / "src" / "brown" / "evals" / "metrics")
+    files = sorted(p for root in roots for p in root.rglob("*") if p.is_file())
+    assert files
+    offenders = [
+        str(p.relative_to(brown))
+        for p in files
+        if any(pattern.search(p.read_text(errors="ignore")) for pattern in check_certification.SECRET_PATTERNS)
+    ]
+    assert offenders == []
+
+
+def test_openai_style_key_still_detected(tmp_path):
+    init_repo(tmp_path)
+    (tmp_path / "config.txt").write_text("OPENAI_API_KEY=sk-" + "a" * 20 + "\n")
+    tracked(tmp_path)
+    ok, detail = check_certification.check_secrets(tmp_path)
+    assert not ok and "config.txt" in detail
+
+
+def test_google_api_key_still_detected(tmp_path):
+    init_repo(tmp_path)
+    (tmp_path / "config.txt").write_text("GOOGLE_API_KEY=AIza" + "b" * 35 + "\n")
+    tracked(tmp_path)
+    ok, detail = check_certification.check_secrets(tmp_path)
+    assert not ok and "config.txt" in detail
+
+
+def test_github_token_still_detected(tmp_path):
+    init_repo(tmp_path)
+    (tmp_path / "config.txt").write_text("GITHUB_TOKEN=ghp_" + "c" * 36 + "\n")
+    tracked(tmp_path)
+    ok, detail = check_certification.check_secrets(tmp_path)
+    assert not ok and "config.txt" in detail
+
+
+def test_private_key_header_still_detected(tmp_path):
+    init_repo(tmp_path)
+    (tmp_path / "id_rsa").write_text("-----BEGIN RSA " + "PRIVATE KEY-----\n")
+    tracked(tmp_path)
+    ok, detail = check_certification.check_secrets(tmp_path)
+    assert not ok and "id_rsa" in detail
 
 
 def test_tracked_env_detected(tmp_path):
