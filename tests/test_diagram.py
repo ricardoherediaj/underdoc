@@ -1,7 +1,8 @@
 import json
-import xml.etree.ElementTree as ET
 
 import diagram
+
+CSS = diagram.DEFAULT_CSS.read_text()
 
 SMALL_SPEC = {
     "canvas": [800, 360],
@@ -35,14 +36,26 @@ SMALL_SPEC = {
 }
 
 
-def test_small_spec_renders_svg_with_title_steps_and_arrows():
-    svg = diagram.build(SMALL_SPEC)
-    ET.fromstring(svg)  # the output is well-formed XML
-    assert "How a draft is made" in svg
-    assert ">1</text>" in svg and ">2</text>" in svg
-    assert "I write the brief" in svg and "Writes the draft" in svg
-    assert ">brief</text>" in svg
-    assert 'marker-end="url(#arrow)"' in svg
+def test_small_spec_renders_html_with_title_steps_and_arrows():
+    html = diagram.build(SMALL_SPEC, CSS)
+    assert html.startswith("<!doctype html>")
+    assert "How a draft is made" in html
+    assert 'class="numeral">1</span>' in html and 'class="numeral">2</span>' in html
+    assert "I write the brief" in html and "Writes the draft" in html
+    assert 'class="arrow"' in html and "rotate(" in html
+    assert 'class="arrow-label"' in html and ">brief</span>" in html
+    # the generated markup is balanced
+    assert html.count("<div") == html.count("</div>")
+    assert html.count("<span") == html.count("</span>")
+
+
+def test_canvas_presets_and_override():
+    assert diagram.canvas_size("architecture") == (1400, 900)
+    assert diagram.canvas_size("cover") == (1080, 1350)
+    assert diagram.canvas_size("800x600") == (800, 600)
+    html = diagram.build({**SMALL_SPEC, "canvas": "cover"}, CSS)
+    assert 'class="canvas cover"' in html
+    assert "width:1080px;height:1350px" in html
 
 
 def test_station_without_size_is_sized_from_its_content():
@@ -52,24 +65,24 @@ def test_station_without_size_is_sized_from_its_content():
     assert width > 0 and height > 0
 
 
-def test_png_step_is_skipped_without_qlmanage(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(diagram.shutil, "which", lambda name: None)
-    svg_path = tmp_path / "diagram.svg"
-    svg_path.write_text(diagram.build(SMALL_SPEC))
+def test_png_step_is_skipped_without_chrome(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(diagram, "find_chrome", lambda: None)
+    html_path = tmp_path / "diagram.html"
+    html_path.write_text(diagram.build(SMALL_SPEC, CSS))
     png_path = tmp_path / "diagram.png"
 
-    assert diagram.render_png(svg_path, png_path) is False
+    assert diagram.render_png(html_path, png_path, 800, 360) is False
     assert not png_path.exists()
-    assert "qlmanage not found" in capsys.readouterr().out
+    assert "Chrome not found" in capsys.readouterr().out
 
 
-def test_main_writes_the_svg(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(diagram.shutil, "which", lambda name: None)
+def test_main_writes_the_html(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(diagram, "find_chrome", lambda: None)
     spec_path = tmp_path / "small.json"
     spec_path.write_text(json.dumps(SMALL_SPEC))
-    svg_path = tmp_path / "small.svg"
+    html_path = tmp_path / "small.html"
 
-    assert diagram.main([str(spec_path), "--svg", str(svg_path), "--png", str(tmp_path / "small.png")]) == 0
-    assert svg_path.exists()
-    assert "How a draft is made" in svg_path.read_text()
+    assert diagram.main([str(spec_path), "--html", str(html_path), "--png", str(tmp_path / "small.png")]) == 0
+    assert html_path.exists()
+    assert "How a draft is made" in html_path.read_text()
     assert not (tmp_path / "small.png").exists()
