@@ -170,7 +170,7 @@ docker run --rm -p 8080:8080 -e PORT=8080 underdoc-mcp
 
 ## Connecting from an MCP Client
 
-The repo ships two configs: `.cursor/mcp.json` for Cursor and `.mcp.json` for Claude Code, which also starts Brown's server. Both run `uv run python -m src.server` over stdio with `ENV_FILE_PATH` pointing at the repo's `.env`. Copy the Cursor file if your client asks for JSON.
+The repo ships two configs: `.cursor/mcp.json` for Cursor and `.mcp.json` for Claude Code, which also starts Brown's server. Both run `uv run python -m src.server` over stdio with `ENV_FILE_PATH` pointing at the repo's `.env`. Copy the Cursor file if your client asks for JSON. Brown reads `packages/brown/configs/underdoc-luna.yaml` (GPT-6 Luna writes and edits); to fall back, set `CONFIG_FILE` in `.mcp.json` to `configs/underdoc-fallback.yaml` (DeepSeek V4 Pro) or `configs/underdoc-glm.yaml` and restart the server.
 
 The prompt, the tools and their parameters are in [docs/mcp-api.md](docs/mcp-api.md). Start with `post_angle_and_structure`, which takes the post idea and stops for my approval before anything is written.
 

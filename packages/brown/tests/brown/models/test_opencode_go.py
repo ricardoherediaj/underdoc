@@ -89,6 +89,8 @@ def test_google_path_unchanged() -> None:
         ("course-fallback.yaml", "opencode_go:deepseek-v4.1-flash"),
         # v4.1-flash returns `content_filter` on the full Underdoc writer prompt, so Underdoc writes with v4-pro.
         ("underdoc-fallback.yaml", "opencode_go:deepseek-v4-pro"),
+        # v4-pro returned `content_filter` twice on a real post (2026-12-05); the default config writes with Luna.
+        ("underdoc-luna.yaml", "opencode_go:gpt-6-luna"),
     ],
 )
 def test_fallback_configs_parse(name, writer) -> None:
