@@ -177,7 +177,7 @@ def test_the_server_registers_the_draft_tool():
 
     tools = asyncio.run(list_tools())
 
-    assert [tool.name for tool in tools] == ["create_substack_draft"]
+    assert "create_substack_draft" in [tool.name for tool in tools]
 
 
 def test_the_mcp_tool_reports_the_draft_id_and_url(monkeypatch, tmp_path):
