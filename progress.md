@@ -1,5 +1,14 @@
 # Progress
 
+## Current state
+
+- Last Updated: 2026-12-05
+- Current Objective: s3-003 HITL prompt approving angle and structure (design decided 2026-11-02, nothing implemented)
+- Passing features: s0-001, s0-002, s0-003, s0-004, s0-006, s3-001, s3-002, cert-003
+- Blockers: the 2026-12-06 Cloud Run deadline (trial credits) is not met; s3-003, s3-004, s4-001, s4-002, s4-003 are not started
+- Recommended Next Step: implement s3-003
+- Files: progress.md, feature_list.json, AGENTS.md
+
 ## Current verified state
 
 - Repo root: `/Users/ricardoheredia/Documents/underdoc` (uv workspace, Python 3.14.0, public repo `ricardoherediaj/underdoc`).
@@ -76,3 +85,10 @@ Product work outside the certification path (weekdays, never blocking): s0-005, 
 - s0-003 passing: Brown imported from `lessons/writing_workflow` with git subtree (20b3d2e, 35 upstream commits). requires-python >=3.14.0, fastmcp >=2.13.1 (4.1.3), own uv.lock dropped. Brown suite 318 passed, 0 failed with no API keys: the 27 failures carried since S1 were a test-isolation bug (`s1.apply_config_file` leaked CONFIG_FILE into os.environ), fixed with an autouse fixture. `init.sh` also runs Brown tests.
 - Next best step: s0-004 (voice rules into `voice/`), then run Nova and Brown from this repo for the T10 post.
 - s0-004 passing: `voice/` promoted from the private voice harness at e7fbe01 (skill, checks, analysis, pipeline, tests, corpus; no history, drafts stay private because this repo is public and must stay public for the certification). init.sh defaults UNDERDOC_HARNESS_PATH to ./voice and runs the 33 gate tests; Brown slop gate and profile sync read voice/; the underdoc-writer skill symlink now points to voice/skill. Root ruff skips voice/.
+
+### Session 003 (2026-11-01 to 2026-11-02)
+
+- s0-006 passing (PR #2, f68fc28, 2026-11-01): `.github/workflows/ci.yml` runs QA (ruff format --check, ruff check), Harness (check_feature_list.py, check_certification.py), Tests (underdoc, nova, brown) and Tests (voice gates), split like the course CI. GitHub Actions run 41359408085 on PR #2: all 6 jobs success (underdoc 29 passed; nova 17 passed; brown 318 passed, 3 skipped; voice gates 33 tests OK). Brown's profile-sync test now reads voice/ through UNDERDOC_HARNESS_DIR instead of skipping in CI.
+- s3-002 passing (PR #3, 33e12ff, 2026-11-02): the voice rules, corpus and brief template are exposed as 42 MCP resources (SKILL.md, 13 references, 26 corpus posts, the brief template and the voice://corpus index). `uv run pytest -q tests/resources`: 5 passed, every resource matches its voice/ file byte for byte. Real stdio connection: 42 resources listed. `./init.sh --quick`: Baseline OK (root 34 passed, Nova 17 passed, Brown 321 passed).
+- s3-003 decision (PR #4, 179e9ca, 2026-11-02, docs only in feature_list.json): approval is enforced by the server through MCP elicitation (spec 2025-06-18, `ctx.elicit` in FastMCP); accept writes, decline with feedback returns to the angle step, a client without elicitation fails closed. Nothing implemented; s3-003 stays `not_started`.
+- Next best step: implement s3-003.
