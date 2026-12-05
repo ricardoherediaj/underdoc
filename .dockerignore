@@ -1,0 +1,21 @@
+# Keep the build context to what the server image needs (src/, voice/, pyproject.toml, uv.lock).
+.git
+.gitignore
+.venv
+.env
+drafts
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+.pre-commit-config.yaml
+.codegraph
+outputs
+# Workspace members, docs, tests and harness scripts are not part of the server runtime.
+packages
+docs
+tests
+scripts
+# The voice rules ship in the image; the harness tests and analysis do not.
+voice/tests
+voice/analysis
