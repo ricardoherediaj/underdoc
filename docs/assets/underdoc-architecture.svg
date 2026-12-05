@@ -1,0 +1,190 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900" role="img" aria-labelledby="arch-title arch-desc">
+  <title id="arch-title">The architecture of the Underdoc writing system</title>
+  <desc id="arch-desc">Seven numbered steps from an approved idea to a Substack draft: Nova researches, the Underdoc MCP server proposes an angle and structure, Ricardo approves through MCP elicitation, Brown writes and reviews against voice/ and its eight gates, the server uploads images and creates the draft, and Ricardo publishes by hand. A dotted box marks what is planned: evals, Opik traces and Cloud Run.</desc>
+
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>
+    </marker>
+  </defs>
+
+  <rect width="1400" height="900" fill="#ffffff"/>
+
+  <!-- Header -->
+  <text x="64" y="78" font-family="Georgia, 'Times New Roman', serif" font-size="44" fill="#000000">The architecture of the Underdoc writing system</text>
+  <text x="64" y="110" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="17" fill="#555555">Seven steps from an approved idea to a Substack draft in my voice, and the systems that carry them.</text>
+  <line x1="64" y1="130" x2="1336" y2="130" stroke="#000000" stroke-width="1.2"/>
+
+  <!-- ============ ROW A: steps 1 to 4 ============ -->
+
+  <!-- Step 1: the human writes the brief -->
+  <rect x="64" y="196" width="180" height="96" rx="10" fill="#000000"/>
+  <circle cx="90" cy="222" r="13" fill="#ffffff"/>
+  <text x="90" y="227" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#000000">1</text>
+  <text x="112" y="228" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff">I write the idea</text>
+  <text x="112" y="250" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff">and the brief</text>
+  <text x="82" y="276" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#cfcfcf">angle &#183; structure &#183; sources</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="244" y1="244" x2="296" y2="244" stroke="#000000" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="270" y="232" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#555555">brief</text>
+
+  <!-- Step 2: Nova researches -->
+  <rect x="304" y="160" width="216" height="190" rx="10" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+  <text x="324" y="194" font-family="Georgia, 'Times New Roman', serif" font-size="24" fill="#000000">Nova</text>
+  <circle cx="326" cy="224" r="13" fill="#000000"/>
+  <text x="326" y="229" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#ffffff">2</text>
+  <text x="348" y="229" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#000000">Researches</text>
+  <text x="348" y="248" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#000000">the brief</text>
+  <text x="324" y="274" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" fill="#444444">writes research.md,</text>
+  <text x="324" y="292" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" fill="#444444">one source per claim.</text>
+
+  <!-- Postgres cylinder -->
+  <path d="M346 308 v28 a66 9 0 0 0 132 0 v-28" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <ellipse cx="412" cy="308" rx="66" ry="9" fill="#ffffff" stroke="#000000" stroke-width="1.6"/>
+  <text x="412" y="324" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" font-weight="bold" fill="#000000">Postgres</text>
+  <text x="412" y="337" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#555555">research state</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="520" y1="244" x2="584" y2="244" stroke="#000000" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="552" y="232" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#555555">research.md</text>
+
+  <!-- Underdoc MCP server (top) -->
+  <rect x="592" y="150" width="744" height="198" rx="12" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+  <text x="614" y="184" font-family="Georgia, 'Times New Roman', serif" font-size="24" fill="#000000">Underdoc MCP server</text>
+  <rect x="880" y="164" width="88" height="24" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text x="924" y="180" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">FastMCP</text>
+  <rect x="978" y="164" width="64" height="24" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text x="1010" y="180" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">uv</text>
+  <rect x="1120" y="164" width="194" height="24" rx="12" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text x="1217" y="180" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">MCP client &#183; Claude Code / Cursor</text>
+
+  <!-- Step 3: propose -->
+  <rect x="614" y="204" width="310" height="116" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1.5"/>
+  <circle cx="638" cy="230" r="12.5" fill="#000000"/>
+  <text x="638" y="235" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#ffffff">3</text>
+  <text x="660" y="235" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15.5" fill="#000000">Proposes the angle and structure</text>
+  <text x="638" y="264" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#444444">angle: the thesis and the takeaway</text>
+  <text x="638" y="284" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#444444">structure: the bucket's sections</text>
+  <text x="638" y="304" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13" fill="#444444">loads voice rules + corpus posts</text>
+
+  <!-- Arrow 3 -> 4 -->
+  <line x1="924" y1="262" x2="974" y2="262" stroke="#000000" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="949" y="250" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#555555">proposal</text>
+
+  <!-- Step 4: the approval gate -->
+  <rect x="982" y="196" width="332" height="128" rx="10" fill="#000000"/>
+  <circle cx="1008" cy="222" r="13" fill="#ffffff"/>
+  <text x="1008" y="227" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#000000">4</text>
+  <text x="1030" y="227" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff">I approve the proposal</text>
+  <text x="1008" y="250" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#cfcfcf">MCP elicitation, in my client</text>
+  <text x="1008" y="276" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#ffffff">accept &#8594; write the draft</text>
+  <text x="1008" y="294" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#ffffff">revise &#8594; back to step 3</text>
+  <text x="1008" y="312" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12.5" fill="#ffffff">cancel &#8594; nothing is written</text>
+
+  <!-- Revise arrow back to step 3 -->
+  <line x1="982" y1="310" x2="932" y2="310" stroke="#000000" stroke-width="1.5" marker-end="url(#arrow)"/>
+  <text x="957" y="300" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#555555">revise</text>
+
+  <!-- Approved arrow down to Brown -->
+  <rect x="1232" y="340" width="16" height="10" fill="#ffffff"/>
+  <line x1="1240" y1="324" x2="1240" y2="388" stroke="#000000" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="1250" y="364" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="12" fill="#555555">approved</text>
+
+  <!-- ============ ROW B: steps 5 to 7 ============ -->
+
+  <!-- Step 5: Brown writes and reviews -->
+  <rect x="1036" y="396" width="300" height="224" rx="12" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+  <text x="1058" y="430" font-family="Georgia, 'Times New Roman', serif" font-size="24" fill="#000000">Brown</text>
+  <rect x="1198" y="410" width="116" height="22" rx="11" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text x="1256" y="425" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">LangGraph</text>
+  <circle cx="1060" cy="458" r="12.5" fill="#000000"/>
+  <text x="1060" y="463" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#ffffff">5</text>
+  <text x="1082" y="463" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#000000">Writes and reviews</text>
+  <text x="1058" y="486" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" fill="#444444">the draft against voice/.</text>
+
+  <rect x="1054" y="500" width="262" height="40" rx="6" fill="#000000"/>
+  <text x="1066" y="521" font-family="Georgia, 'Times New Roman', serif" font-size="15" fill="#ffffff">voice/</text>
+  <text x="1066" y="534" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#cfcfcf">rules &#183; corpus &#183; eight gates</text>
+
+  <rect x="1054" y="552" width="60" height="16" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="1084" y="563.5" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">G-01</text>
+  <rect x="1122" y="552" width="60" height="16" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="1152" y="563.5" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">G-02</text>
+  <rect x="1190" y="552" width="60" height="16" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="1220" y="563.5" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">G-03</text>
+  <rect x="1258" y="552" width="60" height="16" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="1288" y="563.5" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">G-04</text>
+  <rect x="1054" y="574" width="60" height="16" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="1084" y="585.5" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">G-05</text>
+  <rect x="1122" y="574" width="60" height="16" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="1152" y="585.5" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">G-06</text>
+  <rect x="1190" y="574" width="60" height="16" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="1220" y="585.5" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">G-07</text>
+  <rect x="1258" y="574" width="60" height="16" rx="8" fill="#ffffff" stroke="#000000" stroke-width="1"/>
+  <text x="1288" y="585.5" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#000000">G-08</text>
+  <text x="1058" y="606" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#555555">eight deterministic gates</text>
+
+  <!-- Step 6: the server creates the draft -->
+  <rect x="704" y="420" width="280" height="150" rx="10" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+  <text x="724" y="448" font-family="Georgia, 'Times New Roman', serif" font-size="17" fill="#000000">Underdoc MCP server</text>
+  <circle cx="728" cy="474" r="12.5" fill="#000000"/>
+  <text x="728" y="479" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="bold" fill="#ffffff">6</text>
+  <text x="748" y="479" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" fill="#000000">Uploads the images and</text>
+  <text x="724" y="498" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="15" fill="#000000">creates the draft</text>
+  <text x="724" y="524" font-family="'SF Mono', Menlo, monospace" font-size="11" fill="#000000">create_substack_draft</text>
+  <text x="724" y="542" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#444444">no publish method exists.</text>
+
+  <!-- Substack -->
+  <rect x="384" y="430" width="240" height="140" rx="10" fill="#ffffff" stroke="#000000" stroke-width="2"/>
+  <text x="406" y="466" font-family="Georgia, 'Times New Roman', serif" font-size="22" fill="#000000">Substack</text>
+  <text x="406" y="492" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#444444">the draft lands here,</text>
+  <text x="406" y="512" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#444444">images uploaded first.</text>
+  <text x="406" y="532" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" fill="#444444">publishing stays manual.</text>
+
+  <!-- Step 7: publish by hand -->
+  <rect x="64" y="440" width="260" height="110" rx="10" fill="#000000"/>
+  <circle cx="90" cy="468" r="13" fill="#ffffff"/>
+  <text x="90" y="473" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="14" font-weight="bold" fill="#000000">7</text>
+  <text x="112" y="473" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="16" fill="#ffffff">I publish by hand</text>
+  <text x="82" y="500" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#cfcfcf">the post goes out only</text>
+  <text x="82" y="518" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#cfcfcf">when I hit publish.</text>
+
+  <!-- Arrows in row B (right to left) -->
+  <line x1="1036" y1="505" x2="992" y2="505" stroke="#000000" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="1014" y="493" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#555555">draft</text>
+  <line x1="704" y1="505" x2="632" y2="505" stroke="#000000" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="668" y="493" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="10.5" fill="#555555">images + draft</text>
+  <line x1="384" y1="505" x2="332" y2="505" stroke="#000000" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="358" y="493" text-anchor="middle" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#555555">publish</text>
+
+  <!-- ============ ROW C: planned, legend, quote, wordmark ============ -->
+
+  <!-- Planned, dotted -->
+  <rect x="64" y="660" width="430" height="150" rx="10" fill="#ffffff" stroke="#777777" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <text x="86" y="696" font-family="Georgia, 'Times New Roman', serif" font-size="20" font-style="italic" fill="#444444">Planned</text>
+  <text x="86" y="728" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" fill="#555555">evals/ with the 26-post dataset</text>
+  <text x="86" y="750" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" fill="#555555">Opik traces for Nova, Brown, Underdoc</text>
+  <text x="86" y="772" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="13.5" fill="#555555">Cloud Run deployment</text>
+  <text x="86" y="794" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#777777">Not built yet: dotted, never solid.</text>
+
+  <!-- Legend -->
+  <rect x="530" y="680" width="12" height="12" fill="#000000"/>
+  <text x="550" y="691" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#444444">my step</text>
+  <rect x="630" y="680" width="12" height="12" fill="#ffffff" stroke="#000000" stroke-width="1.4"/>
+  <text x="650" y="691" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#444444">a system</text>
+  <path d="M740 684 v8 a10 3 0 0 0 20 0 v-8" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <ellipse cx="750" cy="684" rx="10" ry="3" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text x="770" y="691" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#444444">data store</text>
+  <rect x="870" y="680" width="12" height="12" fill="#ffffff" stroke="#777777" stroke-width="1.2" stroke-dasharray="3 2"/>
+  <text x="890" y="691" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11" fill="#444444">planned</text>
+
+  <!-- Pull quote -->
+  <text x="530" y="744" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-style="italic" fill="#222222">I stay on the two decisions that matter:</text>
+  <text x="530" y="768" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-style="italic" fill="#222222">what the post argues, and whether it goes out.</text>
+  <text x="530" y="794" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="11.5" fill="#555555">Everything between them runs under rules that can be checked.</text>
+
+  <!-- Wordmark -->
+  <rect x="1156" y="730" width="180" height="64" rx="4" fill="#000000"/>
+  <text x="1246" y="772" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="24" fill="#ffffff">the underdoc.</text>
+</svg>
