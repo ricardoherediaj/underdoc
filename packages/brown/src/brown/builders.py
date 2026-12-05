@@ -92,8 +92,14 @@ def build_loaders(app_config: AppConfig) -> Loaders:
 #####################
 
 
-def build_slop_gate(app_config: AppConfig) -> SlopGate | None:
-    """The harness slop gate when `slop_gate.enabled`; `None` keeps the review loop as it was."""
+def resolve_slop_gate_harness_path(app_config: AppConfig) -> Path | None:
+    """Validate the slop gate before a run starts and return its harness path.
+
+    Returns the harness path when the gate is enabled, `None` when it is disabled. Raises
+    InvalidConfigurationException when the gate is enabled but cannot run: no path configured
+    (neither `slop_gate.harness_path` nor UNDERDOC_HARNESS_PATH) or the path has no `checks/check.py`.
+    Call it when the graph is built so a broken gate fails before any node runs.
+    """
     config = app_config.slop_gate
     if not config.enabled:
         return None
@@ -102,7 +108,21 @@ def build_slop_gate(app_config: AppConfig) -> SlopGate | None:
         raise InvalidConfigurationException(
             "slop_gate.enabled is true but no harness path: set `slop_gate.harness_path` in the config or UNDERDOC_HARNESS_PATH"
         )
-    return SlopGate(load_check_module(Path(harness_path)))
+    harness = Path(harness_path).expanduser()
+    check_path = harness / "checks" / "check.py"
+    if not check_path.is_file():
+        raise InvalidConfigurationException(
+            f"slop_gate.enabled is true but `{check_path}` does not exist: set `slop_gate.harness_path` or UNDERDOC_HARNESS_PATH"
+        )
+    return harness
+
+
+def build_slop_gate(app_config: AppConfig) -> SlopGate | None:
+    """The harness slop gate when `slop_gate.enabled`; `None` keeps the review loop as it was."""
+    harness_path = resolve_slop_gate_harness_path(app_config)
+    if harness_path is None:
+        return None
+    return SlopGate(load_check_module(harness_path))
 
 
 def build_article_renderer(app_config: AppConfig) -> Renderer:

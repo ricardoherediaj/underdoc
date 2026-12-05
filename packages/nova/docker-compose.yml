@@ -54,6 +54,7 @@ services:
 
       # API Keys (pass through from host .env)
       GOOGLE_API_KEY: ${GOOGLE_API_KEY}
+      OPENCODE_API_KEY: ${OPENCODE_API_KEY}
 
       # Optional: Gemini via Vertex AI instead of an API key. Requires local
       # Application Default Credentials mounted below (run

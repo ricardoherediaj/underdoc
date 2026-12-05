@@ -8,7 +8,7 @@ from langgraph.func import entrypoint, task
 from langgraph.types import RetryPolicy
 
 from brown.base import Loader
-from brown.builders import build_loaders, build_model, build_slop_gate
+from brown.builders import build_loaders, build_model, build_slop_gate, resolve_slop_gate_harness_path
 from brown.config_app import get_app_config
 from brown.entities.articles import Article, ArticleExamples
 from brown.entities.guidelines import ArticleGuideline
@@ -34,8 +34,13 @@ def build_edit_article_workflow(checkpointer: BaseCheckpointSaver):
 
     Returns:
         Configured workflow entrypoint
+
+    Raises:
+        InvalidConfigurationException: If the slop gate is enabled but cannot run (no harness
+            path, or no `checks/check.py` under it). Raised here, before any node runs.
     """
 
+    resolve_slop_gate_harness_path(app_config)
     return entrypoint(checkpointer=checkpointer)(_edit_article_workflow)
 
 

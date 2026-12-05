@@ -74,6 +74,11 @@ class Settings(BaseSettings):
     # API Keys
     google_api_key: SecretStr | None = Field(default=None, alias="GOOGLE_API_KEY", description="The API key for the Google API")
     openai_api_key: SecretStr | None = Field(default=None, alias="OPENAI_API_KEY", description="The API key for the OpenAI API")
+    # OpenCode Go: OpenAI-compatible gateway shared with Brown, so one key covers
+    # research and writing. Used by model ids that start with "opencode_go:".
+    opencode_api_key: SecretStr | None = Field(
+        default=None, alias="OPENCODE_API_KEY", description="The API key for OpenCode Go"
+    )
     perplexity_api_key: SecretStr | None = Field(default=None, alias="PPLX_API_KEY", description="The API key for the Perplexity API")
     tavily_api_key: SecretStr | None = Field(default=None, alias="TAVILY_API_KEY", description="The API key for the Tavily Search API")
     firecrawl_api_key: SecretStr | None = Field(default=None, alias="FIRECRAWL_API_KEY", description="The API key for the Firecrawl API")
