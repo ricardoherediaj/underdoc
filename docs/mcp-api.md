@@ -1,0 +1,63 @@
+# MCP API
+
+Reference for the Underdoc MCP server (`src/`): the resources it exposes, the prompt that starts a post, and the tools it registers. The README is the front door, this file is the manual.
+
+## Resources
+
+Every file under `voice/` is a `FileResource` with a `voice://` URI that mirrors its path. The server registers 42 resources at startup:
+
+- `voice://skill/SKILL.md`: the writer skill.
+- `voice://skill/references/<name>.md`: the 13 voice reference files.
+- `voice://corpus/<date-slug>.md`: the 26 published posts.
+- `voice://pipeline/article_guideline.md`: the brief template.
+- `voice://corpus`: an index of the published posts, with each one's resource URI.
+
+A missing `voice/` folder fails at startup and the message says to set `UNDERDOC_HARNESS_PATH` to the voice folder.
+
+## Prompt
+
+### `post_angle_and_structure`
+
+Turns an approved post idea into an angle and a structure, then stops for Ricardo's approval before any writing. The prompt inlines `voice://skill/SKILL.md`, `voice://skill/references/voice-structure.md`, the structure reference for the bucket and the chosen corpus posts, so the voice reaches the model as context. It orders the client LLM to call `approve_angle_and_structure` before any writing or draft tool.
+
+| Parameter | Type | Default | What it is |
+| --- | --- | --- | --- |
+| `idea` | string | required | The post idea, in a sentence or two. |
+| `bucket` | string | `builds` | One of `builds`, `explainers`, `bridge`, `field-notes`. Picks the structure reference. |
+| `examples` | string | empty | Comma-separated corpus post names, for example `2026-08-17-a-greek-god-and-two-cetaceans-to`. Empty means the two latest posts. |
+
+## Tools
+
+### `approve_angle_and_structure`
+
+The human-in-the-loop gate. It sends the proposal to Ricardo through MCP elicitation and returns `approved`, `revise` (with his feedback), `cancelled` or `unsupported`. Only `approved` allows writing. On `revise` the next proposal is shown as a unified diff against the previous one.
+
+It supports both protocol eras. On the 2025 handshake versions the server pushes the elicitation mid-call. On 2026-07-28 it returns an input request and the client calls the tool again with the answer. A client without elicitation support fails closed.
+
+| Parameter | Type | Default | What it is |
+| --- | --- | --- | --- |
+| `angle` | string | required | The thesis and the takeaway. |
+| `structure` | string | required | One line per section. |
+| `previous_angle` | string | none | The last rejected angle. When given, the proposal is shown as a diff. |
+| `previous_structure` | string | none | The last rejected structure, same purpose. |
+
+### `create_substack_draft`
+
+Uploads every image the Markdown body references, then creates the Substack draft and returns its id, URL, title and the number of images uploaded. A missing image or a Substack error fails loudly and creates nothing. It never publishes: the client interface has no publish method and the HTTP client refuses every endpoint except image upload and draft creation.
+
+| Parameter | Type | Default | What it is |
+| --- | --- | --- | --- |
+| `title` | string | required | The draft title. |
+| `body` | string | required | Markdown: headings, paragraphs, lists, quotes, code fences and images. Each image goes alone on its line. |
+| `subtitle` | string | none | Optional subtitle. |
+| `base_dir` | string | server working directory | Where relative image paths resolve. |
+
+## Calling from a client
+
+Claude Code lists the prompt as `/mcp__underdoc__post_angle_and_structure` and takes the arguments in order. Other clients expose prompts their own way, usually in a prompt or slash-command menu.
+
+```text
+/mcp__underdoc__post_angle_and_structure "Why my server enforces approval in a tool, not in the prompt" builds
+```
+
+The tools work from any client that supports elicitation. Without it, `approve_angle_and_structure` returns `unsupported` and the chain stops.
