@@ -1,0 +1,90 @@
+name: Deploy
+
+# Continuous deployment of the root Underdoc server (src/, the HTTP image) to Cloud Run.
+# Keyless auth: Workload Identity Federation, impersonating github-actions-deployer.
+# The image already sets UNDERDOC_TRANSPORT=http and UNDERDOC_HOST=0.0.0.0; Cloud Run
+# passes PORT=8080, which src/server.py reads.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "voice/**"
+      - "Dockerfile"
+      - ".dockerignore"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+# Least privilege: read the repo, mint the OIDC token the WIF provider trusts.
+permissions:
+  contents: read
+  id-token: write
+
+# One deploy at a time; never cancel a deploy halfway through a revision rollout.
+concurrency:
+  group: deploy-cloud-run
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: nova-brown
+  REGION: europe-west1
+  SERVICE: underdoc-mcp-server
+  IMAGE: europe-west1-docker.pkg.dev/nova-brown/underdoc/underdoc-mcp-server
+
+jobs:
+  deploy:
+    name: Deploy (Cloud Run)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 🛎️ Checkout
+        uses: actions/checkout@v4
+
+      - name: 🔑 Authenticate to Google Cloud (Workload Identity Federation)
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          workload_identity_provider: projects/213003370824/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider
+          service_account: github-actions-deployer@nova-brown.iam.gserviceaccount.com
+
+      - name: ☁️ Set up gcloud
+        uses: google-github-actions/setup-gcloud@v3
+
+      - name: 🐳 Point Docker at Artifact Registry
+        run: gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
+
+      - name: 🏗️ Build and push the image (tagged with the commit SHA)
+        run: |
+          docker build --platform linux/amd64 -t "${IMAGE}:${GITHUB_SHA}" .
+          docker push "${IMAGE}:${GITHUB_SHA}"
+
+      - name: 🚀 Deploy to Cloud Run
+        run: |
+          gcloud run deploy "${SERVICE}" \
+            --image "${IMAGE}:${GITHUB_SHA}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --port 8080 \
+            --min-instances 0 \
+            --max-instances 1 \
+            --set-env-vars UNDERDOC_HARNESS_PATH=/app/voice \
+            --no-allow-unauthenticated \
+            --quiet
+
+      - name: 🔒 Check the service is still private
+        run: |
+          url="$(gcloud run services describe "${SERVICE}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --format='value(status.url)')"
+          status="$(curl -s -o /dev/null -w '%{http_code}' "${url}/mcp")"
+          echo "Unauthenticated GET ${url}/mcp -> ${status}"
+          case "${status}" in
+            401|403) echo "OK: the service rejects unauthenticated calls." ;;
+            *)
+              echo "Expected 401 or 403 from an unauthenticated call, got ${status}." >&2
+              exit 1
+              ;;
+          esac
+          echo "Service URL: ${url}"
