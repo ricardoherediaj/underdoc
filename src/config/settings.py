@@ -23,5 +23,9 @@ class Settings(BaseSettings):
     opik_workspace: str | None = Field(default=None, alias="OPIK_WORKSPACE", description="Opik workspace")
     underdoc_harness_path: str | None = Field(default=None, alias="UNDERDOC_HARNESS_PATH", description="Path to the voice rules")
 
+    substack_publication_url: str | None = Field(default=None, alias="SUBSTACK_PUBLICATION_URL", description="Substack publication URL")
+    substack_session_token: SecretStr | None = Field(default=None, alias="SUBSTACK_SESSION_TOKEN", description="Substack session cookie")
+    substack_user_id: str | None = Field(default=None, alias="SUBSTACK_USER_ID", description="Substack user id")
+
 
 settings = Settings()

@@ -319,12 +319,17 @@
       "area": "underdoc",
       "title": "Substack draft tool with image upload",
       "user_visible_behavior": "The server creates a Substack draft with structure and uploaded images; it never publishes.",
-      "status": "not_started",
+      "status": "blocked",
       "verification": [
         "Test with a mocked Substack client: draft created, images uploaded, no publish call exists",
         "Manual run creates a real draft"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-05 uv run pytest -q tests: 57 passed. Offline with a fake Substack client: the draft has the expected title, subtitle and body structure, every image is uploaded before the draft is created, a missing image or a client error fails loudly and no draft is created, and the no-publish tests pass (no publish method on the interface, no publish call in the source, the HTTP client refuses any endpoint but /api/v1/image and /api/v1/drafts).",
+        "2026-12-05 ./init.sh --quick: Baseline OK (root 57 passed, Nova 17 passed, voice gates OK, Brown 318 passed 3 skipped).",
+        "2026-12-05 make cert-check: unchanged from before this branch: 4 items failing (pre-existing secret-pattern hits in packages/brown, README template, HITL prompt, custom features 2/4). No new failure.",
+        "2026-12-05 integration decision recorded in docs/build-log/0002-substack-integration.md: implement the two Substack calls in Python; substack-mcp is a Node.js server that exposes publish_draft, so it was rejected."
+      ],
       "certification": [
         "mandatory:tool",
         "custom:third-party-apis"
@@ -333,7 +338,7 @@
         "s3-001",
         "s0-007"
       ],
-      "notes": "Integration approach (MCP client vs reimplement) is decided in S3."
+      "notes": "The tool is built and tested with a fake client. Blocked on s0-007 (Substack cookie auth from a Cloud Run job) and on the manual run that creates a real draft. Integration decided 2026-12-05 (ADR 0002): POST /api/v1/image then POST /api/v1/drafts in Python; publishing is impossible because the interface has no publish method and the HTTP client allows only those two endpoints."
     },
     {
       "id": "s3-005",

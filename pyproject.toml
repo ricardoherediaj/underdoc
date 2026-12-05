@@ -6,6 +6,8 @@ readme = "README.md"
 requires-python = ">=3.14.0"
 dependencies = [
     "fastmcp>=2.13.1",
+    "httpx>=0.28.1",
+    "markdown-it-py>=4.2.0",
     "pydantic-settings>=2.16.1",
 ]
 
