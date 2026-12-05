@@ -294,13 +294,18 @@
       "area": "underdoc",
       "title": "HITL prompt approving angle and structure as a diff",
       "user_visible_behavior": "An MCP prompt chains tools and pauses for Ricardo to approve the angle and structure as a diff before writing.",
-      "status": "not_started",
+      "status": "in_progress",
       "verification": [
         "Prompt test: the chain does not call the writer until an approval input is given",
         "Rejected approval returns to the angle step",
         "Manual run in Claude Code shows the diff"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-05 uv run pytest -q: 70 passed. tests/prompts/test_post_angle_prompt.py: the post_angle_and_structure prompt inlines voice://skill/SKILL.md, voice-structure.md, the bucket's structure reference and the chosen (or two latest) voice://corpus posts, and orders approve_angle_and_structure before any writing or create_substack_draft call. tests/tools/test_approval.py (FastMCP in-memory client, handshake era 2025-06-18): accept with approve=true returns approved; accept with approve=false and feedback, or decline, returns revise (back to the angle step); cancel returns cancelled; no elicitation handler returns unsupported (fail closed); a revision is shown as a unified diff against the previous proposal.",
+        "2026-12-05 ./init.sh --quick: Baseline OK (root 70 passed, Nova 17 passed, voice gates OK, Brown 318 passed 3 skipped).",
+        "2026-12-05 uv run python scripts/check_certification.py --strict: HITL MCP prompt registered OK. Still failing, not from this branch: no secrets (pre-existing pattern hits in packages/brown, fixed in another lane) and custom features 3/4.",
+        "Pending: manual run in Claude Code showing the diff (needs an interactive session to answer the elicitation)."
+      ],
       "certification": [
         "mandatory:hitl-prompt",
         "custom:hitl-ux",
@@ -310,7 +315,7 @@
       "depends_on": [
         "s3-001"
       ],
-      "notes": "Patterns: sequential pipeline, evaluator-optimizer, conditional routing by bucket. CAG counts here, not in s3-002: the prompt must load the voice resources (voice://skill/..., chosen voice://corpus/... examples) into context. Decision 2026-11-02: approval is enforced by the server through MCP elicitation (spec 2025-06-18, ctx.elicit in FastMCP); accept writes, decline with feedback returns to the angle step, a client without elicitation fails closed. The course prompts rely on the client LLM to ask; an approve tool could be called by the LLM itself."
+      "notes": "Patterns: sequential pipeline, evaluator-optimizer, conditional routing by bucket. CAG counts here, not in s3-002: the prompt must load the voice resources (voice://skill/..., chosen voice://corpus/... examples) into context. Decision 2026-11-02: approval is enforced by the server through MCP elicitation (spec 2025-06-18, ctx.elicit in FastMCP); accept writes, decline with feedback returns to the angle step, a client without elicitation fails closed. The course prompts rely on the client LLM to ask; an approve tool could be called by the LLM itself. Finding 2026-12-05: FastMCP 4.1 negotiates MCP 2026-07-28 when the client supports it, and there ctx.elicit raises (server-initiated requests were removed; the era uses InputRequiredResult, SEP-2322). The tool fails closed on such connections (tested); approval works on handshake-era (2025-06-18) clients."
     },
     {
       "id": "s3-004",
