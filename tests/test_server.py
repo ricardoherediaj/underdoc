@@ -19,8 +19,8 @@ def test_server_builds_and_registers_routers(monkeypatch):
     assert called == ["register_mcp_tools", "register_mcp_resources", "register_mcp_prompts"]
 
 
-def test_server_exposes_voice_resources_and_the_substack_draft_tool():
+def test_server_exposes_voice_resources_tools_and_the_hitl_prompt():
     tools, resources, prompts = asyncio.run(capabilities(server.create_mcp_server()))
-    assert [tool.name for tool in tools] == ["create_substack_draft"]
+    assert [tool.name for tool in tools] == ["create_substack_draft", "approve_angle_and_structure"]
     assert resources and all(str(resource.uri).startswith("voice://") for resource in resources)
-    assert prompts == []
+    assert [prompt.name for prompt in prompts] == ["post_angle_and_structure"]
