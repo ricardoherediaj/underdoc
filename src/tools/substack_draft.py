@@ -1,35 +1,51 @@
 """The Substack draft tool (s3-004): create a draft with images, never publish.
 
 Every image the body references is uploaded before the draft is created, and
-the draft is only created once all uploads succeeded. See docs/build-log/0002.
+the draft is only created once all uploads succeeded. When Substack fails, the
+tool writes a ready-to-paste export instead, so the post still ships. See
+docs/build-log/0002 and docs/runbooks/substack-cookie.md.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel
 
+from ..config.settings import settings
 from ..utils.substack import (
     SubstackClient,
+    SubstackError,
     SubstackHttpClient,
     SubstackImageError,
-    UploadedImage,
 )
-from ..utils.substack_document import apply_uploads, parse_body
+from ..utils.substack_document import apply_uploads, parse_body, render_export_html
 
+EXPORT_FILENAME = "substack-export.html"
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _HEIC_BRANDS = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs", b"mif1", b"msf1"}
 
 
 class SubstackDraftResult(BaseModel):
-    """What the tool did: the draft it created and how many images it uploaded."""
+    """What the tool did.
 
-    draft_id: int
-    url: str
+    status "draft_created": the draft exists in Substack (draft_id, url).
+    status "exported": the Substack API failed (error says why, never a secret), and a
+    ready-to-paste HTML export was written to export_path; images_to_upload lists the
+    local images to add by hand in the Substack editor.
+    """
+
+    status: Literal["draft_created", "exported"]
     title: str
     images_uploaded: int
+    draft_id: int | None = None
+    url: str | None = None
+    subtitle: str | None = None
+    error: str | None = None
+    export_path: str | None = None
+    images_to_upload: list[str] = []
 
 
 def read_image(path: Path) -> tuple[bytes, str]:
@@ -67,6 +83,51 @@ def sniff_image_type(data: bytes) -> str | None:
     return None
 
 
+@dataclass(frozen=True)
+class LocalImage:
+    """One image the body references, read and checked before any Substack call."""
+
+    path: Path
+    data: bytes
+    content_type: str
+
+
+@dataclass(frozen=True)
+class PreparedBody:
+    document: dict[str, object]
+    images: dict[str, LocalImage]
+
+
+def prepare_body(body: str, base_dir: str | Path | None = None) -> PreparedBody:
+    """Parse the body and read every image it references, without touching Substack.
+
+    Content problems (unsupported Markdown, a missing or unsupported image) raise here,
+    because neither the API nor the fallback export can fix them.
+    """
+    parsed = parse_body(body)
+    directory = Path(base_dir) if base_dir is not None else Path.cwd()
+    images: dict[str, LocalImage] = {}
+    for raw in parsed.image_paths:
+        if raw in images:
+            continue
+        if raw.startswith(("http://", "https://")):
+            raise SubstackImageError(f"remote images are not supported yet: {raw}; download it and reference the local file")
+        path = Path(raw).expanduser()
+        if not path.is_absolute():
+            path = directory / path
+        data, content_type = read_image(path)
+        images[raw] = LocalImage(path=path, data=data, content_type=content_type)
+    return PreparedBody(document=parsed.document, images=images)
+
+
+def send_draft(client: SubstackClient, prepared: PreparedBody, *, title: str, subtitle: str | None) -> SubstackDraftResult:
+    """Upload every image, then create the draft. Every Substack call happens here."""
+    uploads = {raw: client.upload_image(image.data, image.content_type) for raw, image in prepared.images.items()}
+    document = apply_uploads(prepared.document, uploads)
+    draft = client.create_draft(title=title, subtitle=subtitle, body=document)
+    return SubstackDraftResult(status="draft_created", draft_id=draft.id, url=draft.url, title=title, images_uploaded=len(uploads))
+
+
 def create_draft(
     client: SubstackClient,
     *,
@@ -76,22 +137,42 @@ def create_draft(
     base_dir: str | Path | None = None,
 ) -> SubstackDraftResult:
     """Create one Substack draft from a Markdown body, uploading its images first."""
-    parsed = parse_body(body)
-    directory = Path(base_dir) if base_dir is not None else Path.cwd()
-    uploads: dict[str, UploadedImage] = {}
-    for raw in parsed.image_paths:
-        if raw in uploads:
-            continue
-        if raw.startswith(("http://", "https://")):
-            raise SubstackImageError(f"remote images are not supported yet: {raw}; download it and reference the local file")
-        path = Path(raw).expanduser()
-        if not path.is_absolute():
-            path = directory / path
-        data, content_type = read_image(path)
-        uploads[raw] = client.upload_image(data, content_type)
-    document = apply_uploads(parsed.document, uploads)
-    draft = client.create_draft(title=title, subtitle=subtitle, body=document)
-    return SubstackDraftResult(draft_id=draft.id, url=draft.url, title=title, images_uploaded=len(uploads))
+    return send_draft(client, prepare_body(body, base_dir), title=title, subtitle=subtitle)
+
+
+def write_export(
+    *, title: str, subtitle: str | None, body: str, prepared: PreparedBody, base_dir: str | Path | None, reason: str
+) -> SubstackDraftResult:
+    """Write the ready-to-paste export next to the article and describe it."""
+    directory = (Path(base_dir) if base_dir is not None else Path.cwd()).expanduser().resolve()
+    sources: dict[str, str] = {}
+    for raw, image in prepared.images.items():
+        resolved = image.path.expanduser().resolve()
+        try:
+            sources[raw] = resolved.relative_to(directory).as_posix()
+        except ValueError:
+            sources[raw] = resolved.as_uri()
+    export_path = directory / EXPORT_FILENAME
+    export_path.write_text(render_export_html(body, title=title, image_sources=sources), encoding="utf-8")
+    images = [str(image.path.expanduser().resolve()) for image in prepared.images.values()]
+    return SubstackDraftResult(
+        status="exported",
+        title=title,
+        subtitle=subtitle,
+        images_uploaded=0,
+        error=reason,
+        export_path=str(export_path),
+        images_to_upload=images,
+    )
+
+
+def safe_reason(error: Exception) -> str:
+    """Why the Substack call failed, with the session cookie value removed."""
+    message = str(error) if isinstance(error, SubstackError) else f"unexpected {type(error).__name__} from Substack: {error}"
+    token = settings.substack_session_token.get_secret_value() if settings.substack_session_token else ""
+    if token:
+        message = message.replace(token, "[redacted]")
+    return message
 
 
 def create_substack_draft(
@@ -102,12 +183,22 @@ def create_substack_draft(
         "Write an image as ![alt](path) alone on its line; relative paths resolve against base_dir.",
     ],
     subtitle: Annotated[str | None, "Optional subtitle."] = None,
-    base_dir: Annotated[str | None, "Directory for relative image paths. Defaults to the server's working directory."] = None,
+    base_dir: Annotated[
+        str | None,
+        "Directory of the article: relative image paths resolve here, and the fallback export is written here. "
+        "Defaults to the server's working directory.",
+    ] = None,
 ) -> SubstackDraftResult:
     """Create a Substack draft from a Markdown body, uploading every image it references first.
 
-    This only creates a draft for Ricardo to review in Substack. It never
-    publishes, and there is no code path that could.
+    If any Substack call fails (missing or expired cookie, HTTP error, unexpected
+    answer), the post still ships: the tool writes a ready-to-paste HTML export next
+    to the article and returns status "exported" with the reason and the images to
+    upload by hand. It never publishes, and there is no code path that could.
     """
-    client = SubstackHttpClient.from_settings()
-    return create_draft(client, title=title, body=body, subtitle=subtitle, base_dir=base_dir)
+    prepared = prepare_body(body, base_dir)
+    try:
+        client = SubstackHttpClient.from_settings()
+        return send_draft(client, prepared, title=title, subtitle=subtitle)
+    except Exception as error:  # noqa: BLE001 - any Substack failure falls back to the export
+        return write_export(title=title, subtitle=subtitle, body=body, prepared=prepared, base_dir=base_dir, reason=safe_reason(error))

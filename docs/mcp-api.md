@@ -43,14 +43,14 @@ It supports both protocol eras. On the 2025 handshake versions the server pushes
 
 ### `create_substack_draft`
 
-Uploads every image the Markdown body references, then creates the Substack draft and returns its id, URL, title and the number of images uploaded. A missing image or a Substack error fails loudly and creates nothing. It never publishes: the client interface has no publish method and the HTTP client refuses every endpoint except image upload and draft creation.
+Uploads every image the Markdown body references, then creates the Substack draft and returns `status: "draft_created"` with its id, URL, title and the number of images uploaded. A missing image or unsupported Markdown fails loudly before any Substack call. If a Substack call fails (missing or expired cookie, HTTP error, unexpected answer), the post still ships: it writes `substack-export.html` into `base_dir` and returns `status: "exported"` with `error` (no secrets), `export_path` and `images_to_upload`. See [the cookie runbook](runbooks/substack-cookie.md). It never publishes: the client interface has no publish method and the HTTP client refuses every endpoint except image upload and draft creation.
 
 | Parameter | Type | Default | What it is |
 | --- | --- | --- | --- |
 | `title` | string | required | The draft title. |
 | `body` | string | required | Markdown: headings, paragraphs, lists, quotes, code fences and images. Each image goes alone on its line. |
 | `subtitle` | string | none | Optional subtitle. |
-| `base_dir` | string | server working directory | Where relative image paths resolve. |
+| `base_dir` | string | server working directory | The article's folder: relative image paths resolve here and the fallback export is written here. |
 
 ## Calling from a client
 

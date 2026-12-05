@@ -2,12 +2,14 @@
 
 import asyncio
 
+import httpx
 import pytest
 from fastmcp import Client
+from pydantic import SecretStr
 
 from src import server
 from src.config.settings import settings
-from src.tools.substack_draft import create_draft, create_substack_draft
+from src.tools.substack_draft import EXPORT_FILENAME, create_draft, create_substack_draft
 from src.utils.substack import (
     Draft,
     SubstackAuthError,
@@ -157,19 +159,6 @@ def test_a_draft_error_is_reported(images):
         create_draft(client, title="T", body="![a](one.png)\n", base_dir=images)
 
 
-def test_missing_credentials_fail_with_a_clear_message(monkeypatch):
-    for name in ("substack_publication_url", "substack_session_token", "substack_user_id"):
-        monkeypatch.setattr(settings, name, None)
-
-    with pytest.raises(SubstackAuthError) as error:
-        create_substack_draft(title="T", body="Hello")
-
-    message = str(error.value)
-    assert "SUBSTACK_PUBLICATION_URL" in message
-    assert "SUBSTACK_SESSION_TOKEN" in message
-    assert "SUBSTACK_USER_ID" in message
-
-
 def test_the_server_registers_the_draft_tool():
     async def list_tools():
         async with Client(server.create_mcp_server()) as client:
@@ -194,6 +183,191 @@ def test_the_mcp_tool_reports_the_draft_id_and_url(monkeypatch, tmp_path):
 
     result = asyncio.run(call())
 
+    assert result.data.status == "draft_created"
     assert result.data.draft_id == 42
     assert result.data.url == "https://example.substack.com/publish/post/42"
     assert result.data.images_uploaded == 1
+
+
+# Fallback export: a Substack failure never blocks the post.
+
+ARTICLE = "## Section\n\nHello **world**\n\n![a diagram](one.png)\n\n![a photo](two.jpg)\n"
+TOKEN = "s%3Afake-session-cookie-value"
+
+
+@pytest.fixture
+def credentials(monkeypatch):
+    monkeypatch.setattr(settings, "substack_publication_url", "https://example.substack.com")
+    monkeypatch.setattr(settings, "substack_session_token", SecretStr(TOKEN))
+    monkeypatch.setattr(settings, "substack_user_id", "7")
+
+
+def answer_with(monkeypatch, response):
+    """Make the real HTTP client receive one canned answer for every POST, and record the paths."""
+    paths = []
+
+    def fake_post(url, *, json, headers, timeout):
+        paths.append(url.removeprefix("https://example.substack.com"))
+        return httpx.Response(request=httpx.Request("POST", url), **response)
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    return paths
+
+
+def assert_exported(result, directory):
+    assert result.status == "exported"
+    assert result.draft_id is None and result.url is None
+    assert result.images_uploaded == 0
+    export = directory / EXPORT_FILENAME
+    assert result.export_path == str(export.resolve())
+    html = export.read_text()
+    assert "<h2>Section</h2>" in html
+    assert "<strong>world</strong>" in html
+    assert '<img src="one.png" alt="a diagram"' in html
+    assert '<img src="two.jpg" alt="a photo"' in html
+    assert result.images_to_upload == [str((directory / "one.png").resolve()), str((directory / "two.jpg").resolve())]
+    assert TOKEN not in result.model_dump_json()
+    assert TOKEN not in html
+
+
+def test_an_auth_failure_writes_the_export(credentials, monkeypatch, images):
+    paths = answer_with(monkeypatch, {"status_code": 401, "text": "unauthorized"})
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert_exported(result, images)
+    assert "rejected the session cookie" in result.error
+    assert "HTTP 401" in result.error
+    assert paths == ["/api/v1/image"]
+
+
+def test_an_http_5xx_writes_the_export(credentials, monkeypatch, images):
+    answer_with(monkeypatch, {"status_code": 502, "text": "bad gateway"})
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert_exported(result, images)
+    assert "HTTP 502" in result.error
+
+
+def test_a_malformed_response_writes_the_export(credentials, monkeypatch, images):
+    answer_with(monkeypatch, {"status_code": 200, "json": {"unexpected": True}})
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert_exported(result, images)
+    assert "without an image url" in result.error
+
+
+def test_invalid_json_writes_the_export(credentials, monkeypatch, images):
+    answer_with(monkeypatch, {"status_code": 200, "text": "<html>login</html>"})
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert_exported(result, images)
+    assert "invalid JSON" in result.error
+
+
+def test_a_network_error_writes_the_export(credentials, monkeypatch, images):
+    def fail(url, **kwargs):
+        raise httpx.ConnectError("connection refused")
+
+    monkeypatch.setattr(httpx, "post", fail)
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert_exported(result, images)
+    assert "request failed" in result.error
+
+
+def test_a_draft_failure_after_uploads_writes_the_export(monkeypatch, images):
+    fake = FakeSubstackClient(draft_error=SubstackError("Substack /api/v1/drafts returned HTTP 503: down"))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert_exported(result, images)
+    assert "HTTP 503" in result.error
+
+
+def test_an_unexpected_client_exception_writes_the_export(monkeypatch, images):
+    fake = FakeSubstackClient(upload_error=KeyError("contentType"))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert_exported(result, images)
+    assert "unexpected KeyError" in result.error
+
+
+def test_missing_credentials_write_the_export_and_name_the_settings(monkeypatch, images):
+    for name in ("substack_publication_url", "substack_session_token", "substack_user_id"):
+        monkeypatch.setattr(settings, name, None)
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert_exported(result, images)
+    for name in ("SUBSTACK_PUBLICATION_URL", "SUBSTACK_SESSION_TOKEN", "SUBSTACK_USER_ID"):
+        assert name in result.error
+
+
+def test_the_cookie_value_never_reaches_the_result(credentials, monkeypatch, images):
+    fake = FakeSubstackClient(upload_error=SubstackError(f"Substack echoed the cookie {TOKEN}"))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert TOKEN not in result.error
+    assert "[redacted]" in result.error
+
+
+def test_an_image_outside_the_article_folder_is_referenced_by_file_uri(monkeypatch, tmp_path, images):
+    article = tmp_path / "article"
+    article.mkdir()
+    monkeypatch.setattr(
+        SubstackHttpClient, "from_settings", classmethod(lambda cls: FakeSubstackClient(upload_error=SubstackError("down")))
+    )
+
+    result = create_substack_draft(title="T", body=f"![x]({images / 'one.png'})\n", base_dir=str(article))
+
+    html = (article / EXPORT_FILENAME).read_text()
+    assert (images / "one.png").resolve().as_uri() in html
+    assert result.images_to_upload == [str((images / "one.png").resolve())]
+
+
+def test_a_content_error_still_fails_loudly_without_an_export(monkeypatch, tmp_path):
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: FakeSubstackClient()))
+
+    with pytest.raises(SubstackImageError, match="image not found"):
+        create_substack_draft(title="T", body="![x](missing.png)\n", base_dir=str(tmp_path))
+
+    assert not (tmp_path / EXPORT_FILENAME).exists()
+
+
+def test_the_success_path_creates_the_draft_and_writes_no_export(monkeypatch, images):
+    fake = FakeSubstackClient()
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+
+    result = create_substack_draft(title="T", subtitle="S", body=ARTICLE, base_dir=str(images))
+
+    assert result.status == "draft_created"
+    assert result.draft_id == 42
+    assert result.images_uploaded == 2
+    assert result.error is None and result.export_path is None
+    assert [call[0] for call in fake.calls] == ["upload", "upload", "draft"]
+    assert not (images / EXPORT_FILENAME).exists()
+
+
+def test_the_mcp_tool_reports_the_export(monkeypatch, images):
+    fake = FakeSubstackClient(upload_error=SubstackAuthError("Substack rejected the session cookie (HTTP 401)"))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+
+    async def call():
+        async with Client(server.create_mcp_server()) as client:
+            return await client.call_tool("create_substack_draft", {"title": "T", "body": ARTICLE, "base_dir": str(images)})
+
+    result = asyncio.run(call())
+
+    assert result.data.status == "exported"
+    assert result.data.export_path == str((images / EXPORT_FILENAME).resolve())
+    assert len(result.data.images_to_upload) == 2
