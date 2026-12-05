@@ -18,13 +18,13 @@ A missing `voice/` folder fails at startup and the message says to set `UNDERDOC
 
 ### `post_angle_and_structure`
 
-Turns an approved post idea into an angle and a structure, then stops for Ricardo's approval before any writing. The prompt inlines `voice://skill/SKILL.md`, `voice://skill/references/voice-structure.md`, the structure reference for the bucket and the chosen corpus posts, so the voice reaches the model as context. It orders the client LLM to call `approve_angle_and_structure` before any writing or draft tool.
+Turns an approved post idea into an angle and a structure, then stops for Ricardo's approval before any writing. It takes one free-text `request` rather than one parameter per value, because clients disagree on how to pass arguments. Inline `bucket:<slug>` and `examples:<a,b>` words are read as options wherever they appear in the request, and everything else is the post idea. The prompt inlines `voice://skill/SKILL.md`, `voice://skill/references/voice-structure.md`, the structure reference for the bucket and the chosen corpus posts, so the voice reaches the model as context. It orders the client LLM to call `approve_angle_and_structure` before any writing or draft tool.
 
 | Parameter | Type | Default | What it is |
 | --- | --- | --- | --- |
-| `idea` | string | required | The post idea, in a sentence or two. |
-| `bucket` | string | `builds` | One of `builds`, `explainers`, `bridge`, `field-notes`. Picks the structure reference. |
-| `examples` | string | empty | Comma-separated corpus post names, for example `2026-08-17-a-greek-god-and-two-cetaceans-to`. Empty means the two latest posts. |
+| `request` | string | required | The post idea as free text, with optional `bucket:<slug>` and `examples:<a,b>` words inside it. |
+
+`bucket` is one of `builds`, `explainers`, `bridge` or `field-notes`, and defaults to `builds`. `examples` is a comma-separated list of corpus post names, for example `2026-08-17-a-greek-god-and-two-cetaceans-to`, and defaults to the two most recent posts. Any other word stays part of the idea.
 
 ## Tools
 
@@ -54,10 +54,10 @@ Uploads every image the Markdown body references, then creates the Substack draf
 
 ## Calling from a client
 
-Claude Code lists the prompt as `/mcp__underdoc__post_angle_and_structure` and takes the arguments in order. Other clients expose prompts their own way, usually in a prompt or slash-command menu.
+Claude Code lists the prompt as `/mcp__underdoc__post_angle_and_structure`. It passes only the first word of the command line to the server, so put any options first, and the prompt tells the model to take the full sentence you typed as the idea. Other clients expose prompts their own way, usually in a prompt or slash-command menu, and pass the whole request.
 
 ```text
-/mcp__underdoc__post_angle_and_structure "Why my server enforces approval in a tool, not in the prompt" builds
+/mcp__underdoc__post_angle_and_structure bucket:builds Why my server enforces approval in a tool, not in the prompt
 ```
 
 The tools work from any client that supports elicitation. Without it, `approve_angle_and_structure` returns `unsupported` and the chain stops.
