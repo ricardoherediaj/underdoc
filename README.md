@@ -45,7 +45,7 @@ Today the server, the 42 voice resources, the approval prompt and the Substack d
 
 ## Architecture & System Design
 
-Underdoc is three agent systems and one shared source of truth for the voice.
+Underdoc is three agent systems and one shared source of truth for the voice. The diagram style, its spec format and the command that regenerates the architecture image are in [docs/diagrams.md](docs/diagrams.md).
 
 Nova (`packages/nova`) is the research agent, a FastMCP server imported from the course with git subtree. Its loop lives in `packages/nova/src/tools`: it turns a topic into search queries, runs web and Perplexity research, scrapes and cleans the sources, selects what to keep, processes GitHub repositories and YouTube transcripts, extracts the guideline URLs and writes `research.md`. Routers split tools, resources, prompts, downloads and UI routes. Research state is stored in Postgres through SQLAlchemy and Alembic, and the server supports Descope auth and Docker for deployment. I extend Nova and never rewrite it: the planned build-reading tool is a new tool that reads a repo's README, its `docs/build-log/` and its git log, and cites a source for every claim.
 
