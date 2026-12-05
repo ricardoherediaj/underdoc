@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The architecture of the Underdoc writing system</title>
+<style>
+/*
+ * The Underdoc diagram design system.
+ *
+ * Ported from the CodeMarketers course design system for the Underdoc, adapted
+ * for diagrams instead of slides: monochrome only, EB Garamond for the voice and
+ * Inter for metadata, two canvas presets (architecture 1400x900, cover 1080x1350).
+ * Local fallbacks keep the render identical when the webfonts are not installed.
+ */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: #ffffff;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+.canvas {
+  /* palette: strictly monochrome */
+  --ink: #000000;
+  --paper: #ffffff;
+  --off-black: #1a1a1a;
+  --muted: #555555;
+  --body: #444444;
+  --faint: #cfcfcf;
+  --ghost: #777777;
+
+  /* type */
+  --serif: "EB Garamond", Garamond, "Times New Roman", serif;
+  --sans: Inter, -apple-system, "Helvetica Neue", Helvetica, sans-serif;
+  --mono: "SF Mono", Menlo, monospace;
+
+  /* architecture preset: 1400x900 */
+  --title: 44px;
+  --subtitle: 17px;
+  --system: 24px;
+  --label: 16px;
+  --detail: 13.5px;
+  --chip: 10.5px;
+
+  position: relative;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+}
+
+/* cover preset: 1080x1350, the same system at poster scale */
+.canvas.cover {
+  --title: 72px;
+  --subtitle: 24px;
+  --system: 36px;
+  --label: 30px;
+  --detail: 22px;
+  --chip: 14px;
+}
+
+/* ---------- Header ---------- */
+
+.header {
+  position: absolute;
+  left: 64px;
+  right: 64px;
+  top: 0;
+}
+
+.canvas.cover .header {
+  left: 90px;
+  right: 90px;
+}
+
+.title {
+  margin-top: 34px;
+  font-family: var(--serif);
+  font-size: var(--title);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.3px;
+}
+
+.subtitle {
+  margin-top: 16px;
+  font-family: var(--sans);
+  font-size: var(--subtitle);
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.header .rule {
+  margin-top: 19px;
+  border-top: 1.2px solid var(--ink);
+}
+
+/* ---------- Stations ---------- */
+
+.station {
+  position: absolute;
+  padding: 13px 20px 20px;
+  background: var(--paper);
+  border: var(--stroke, 2px) solid var(--ink);
+  border-radius: var(--rx, 10px);
+  overflow: hidden;
+}
+
+.station.dark {
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
+}
+
+.system {
+  font-family: var(--serif);
+  font-size: var(--system);
+  line-height: 1;
+  margin-bottom: 14px;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-left: -9px;
+}
+
+.numeral {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.station.dark .numeral {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.label {
+  font-family: var(--sans);
+  font-size: var(--label);
+  line-height: 20px;
+}
+
+.detail {
+  margin-top: 8px;
+  font-family: var(--sans);
+  font-size: var(--detail);
+  line-height: 19px;
+  color: var(--body);
+}
+
+.station.dark .detail {
+  color: var(--faint);
+}
+
+.mono {
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.lines {
+  margin-top: 8px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.chips {
+  position: absolute;
+  top: 14px;
+  right: 22px;
+  display: flex;
+  gap: 10px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 22px;
+  border: 1.2px solid var(--ink);
+  border-radius: 12px;
+  font-family: var(--sans);
+  font-size: var(--chip);
+  white-space: nowrap;
+}
+
+.station.dark .chip {
+  border-color: var(--paper);
+}
+
+.panel {
+  margin-top: 14px;
+  padding: 8px 12px 10px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.panel-title {
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.panel-sub {
+  margin-top: 2px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.badges {
+  display: grid;
+  grid-template-columns: repeat(4, 60px);
+  gap: 6px 8px;
+  margin-top: 12px;
+}
+
+.badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+}
+
+.st-note {
+  margin-top: 10px;
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---------- Data store ---------- */
+
+.store {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  width: 132px;
+  text-align: center;
+}
+
+.store-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 18px;
+  padding-bottom: 2px;
+  border: 1.6px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.store-body {
+  height: 37px;
+  margin-top: -9px;
+  padding-top: 12px;
+  border: 1.6px solid var(--ink);
+  border-top: none;
+  border-radius: 0 0 66px 66px / 0 0 9px 9px;
+  background: var(--paper);
+}
+
+.store-label {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.store-detail {
+  display: block;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+/* ---------- Arrows ---------- */
+
+.arrow {
+  position: absolute;
+  height: 0;
+  border-top: 1.6px solid var(--ink);
+  transform-origin: 0 0;
+}
+
+.arrow::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -4.8px;
+  width: 0;
+  height: 0;
+  border-left: 8px solid var(--ink);
+  border-top: 4.8px solid transparent;
+  border-bottom: 4.8px solid transparent;
+}
+
+.arrow-label {
+  position: absolute;
+  font-family: var(--sans);
+  color: var(--muted);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+/* ---------- Planned work, legend, quote, wordmark ---------- */
+
+.planned {
+  position: absolute;
+  padding: 20px 22px 16px;
+  border: 1.5px dashed var(--ghost);
+  border-radius: 10px;
+}
+
+.planned-title {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-style: italic;
+  color: var(--body);
+  line-height: 24px;
+}
+
+.planned-line {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 22px;
+  color: var(--muted);
+}
+
+.planned-line:first-of-type {
+  margin-top: 12px;
+}
+
+.planned-note {
+  margin-top: 6px;
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--ghost);
+}
+
+.legend {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--body);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  background: var(--paper);
+  border: 1.4px solid var(--ink);
+}
+
+.legend-swatch.dark {
+  background: var(--ink);
+  border: none;
+}
+
+.legend-swatch.dashed {
+  border: 1.2px dashed var(--ghost);
+}
+
+.legend-store {
+  position: relative;
+  width: 20px;
+  height: 8px;
+  margin-top: 4px;
+  border: 1.2px solid var(--ink);
+  border-top: none;
+  border-radius: 0 0 10px 10px / 0 0 3px 3px;
+}
+
+.legend-store::before {
+  content: "";
+  position: absolute;
+  left: -1.2px;
+  right: -1.2px;
+  top: -3px;
+  height: 6px;
+  border: 1.2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.pullquote {
+  position: absolute;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 17px;
+  line-height: 24px;
+  color: #222222;
+}
+
+.pullquote-line {
+  position: absolute;
+  left: 0;
+  font-family: var(--sans);
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.wordmark {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--serif);
+  font-size: 24px;
+}
+</style>
+</head>
+<body>
+<div class="canvas architecture" style="width:1400px;height:900px">
+<header class="header" style="left:64px;right:64px">
+<h1 class="title">The architecture of the Underdoc writing system</h1>
+<p class="subtitle">Seven steps from an approved idea to a Substack draft in my voice, and the systems that carry them.</p>
+<div class="rule"></div></header>
+<div class="station light" data-station="server-top" style="left:592px;top:150px;width:744px;height:198px;--rx:12px;--stroke:2px">
+<div class="chips"><span class="chip">FastMCP</span><span class="chip">uv</span><span class="chip">MCP client · Claude Code / Cursor</span></div>
+<div class="system">Underdoc MCP server</div>
+</div>
+<div class="station dark" data-station="brief" style="left:64px;top:196px;width:180px;height:96px;--rx:10px;--stroke:2px">
+<div class="step">
+<span class="numeral">1</span>
+<div class="label"><div>I write the idea</div><div>and the brief</div></div>
+</div>
+<div class="detail"><div>angle · structure · sources</div></div>
+</div>
+<div class="station light" data-station="nova" style="left:304px;top:160px;width:216px;height:190px;--rx:10px;--stroke:2px">
+<div class="system">Nova</div>
+<div class="step">
+<span class="numeral">2</span>
+<div class="label"><div>Researches</div><div>the brief</div></div>
+</div>
+<div class="detail"><div>writes research.md,</div><div>one source per claim.</div></div>
+<div class="store"><div class="store-top"><span class="store-label">Postgres</span></div><div class="store-body"><span class="store-detail">research state</span></div></div>
+</div>
+<div class="station light" data-station="propose" style="left:614px;top:204px;width:310px;height:116px;--rx:8px;--stroke:1.5px;--label:15.5px;--detail:13px">
+<div class="step">
+<span class="numeral">3</span>
+<div class="label"><div>Proposes the angle and structure</div></div>
+</div>
+<div class="detail"><div>angle: the thesis and the takeaway</div><div>structure: the bucket&#x27;s sections</div><div>loads voice rules + corpus posts</div></div>
+</div>
+<div class="station dark" data-station="approve" style="left:982px;top:196px;width:332px;height:128px;--rx:10px;--stroke:2px;--detail:12px">
+<div class="step">
+<span class="numeral">4</span>
+<div class="label"><div>I approve the proposal</div></div>
+</div>
+<div class="detail"><div>MCP elicitation, in my client</div></div>
+<div class="lines"><div>accept → write the draft</div><div>revise → back to step 3</div><div>cancel → nothing is written</div></div>
+</div>
+<div class="station light" data-station="brown" style="left:1036px;top:396px;width:300px;height:224px;--rx:12px;--stroke:2px">
+<div class="chips"><span class="chip">LangGraph</span></div>
+<div class="system">Brown</div>
+<div class="step">
+<span class="numeral">5</span>
+<div class="label"><div>Writes and reviews</div></div>
+</div>
+<div class="detail"><div>the draft against voice/.</div></div>
+<div class="panel"><div class="panel-title">voice/</div><div class="panel-sub">rules · corpus · eight gates</div></div>
+<div class="badges"><span class="badge">G-01</span><span class="badge">G-02</span><span class="badge">G-03</span><span class="badge">G-04</span><span class="badge">G-05</span><span class="badge">G-06</span><span class="badge">G-07</span><span class="badge">G-08</span></div>
+<div class="st-note">eight deterministic gates</div>
+</div>
+<div class="station light" data-station="server-draft" style="left:704px;top:420px;width:280px;height:150px;--rx:10px;--stroke:2px;--system:17px;--label:15px;--detail:10.5px">
+<div class="system">Underdoc MCP server</div>
+<div class="step">
+<span class="numeral">6</span>
+<div class="label"><div>Uploads the images and</div><div>creates the draft</div></div>
+</div>
+<div class="detail"><div>no publish method exists.</div></div>
+<div class="mono"><div>create_substack_draft</div></div>
+</div>
+<div class="station light" data-station="substack" style="left:384px;top:430px;width:240px;height:140px;--rx:10px;--stroke:2px;--system:22px;--detail:14px">
+<div class="system">Substack</div>
+<div class="detail"><div>the draft lands here,</div><div>images uploaded first.</div><div>publishing stays manual.</div></div>
+</div>
+<div class="station dark" data-station="publish" style="left:64px;top:440px;width:260px;height:110px;--rx:10px;--stroke:2px;--detail:11.5px">
+<div class="step">
+<span class="numeral">7</span>
+<div class="label"><div>I publish by hand</div></div>
+</div>
+<div class="detail"><div>the post goes out only</div><div>when I hit publish.</div></div>
+</div>
+<div class="arrow" style="left:244px;top:244px;width:52px;transform:rotate(0deg)"></div>
+<span class="arrow-label" style="left:270px;top:223.2px;font-size:11px;transform:translateX(-50%)">brief</span>
+<div class="arrow" style="left:520px;top:244px;width:64px;transform:rotate(0deg)"></div>
+<span class="arrow-label" style="left:552px;top:223.2px;font-size:11px;transform:translateX(-50%)">research.md</span>
+<div class="arrow" style="left:924px;top:262px;width:50px;transform:rotate(0deg)"></div>
+<span class="arrow-label" style="left:949px;top:241.2px;font-size:11px;transform:translateX(-50%)">proposal</span>
+<div class="arrow" style="left:982px;top:310px;width:50px;transform:rotate(180deg)"></div>
+<span class="arrow-label" style="left:957px;top:291.2px;font-size:11px;transform:translateX(-50%)">revise</span>
+<div class="arrow" style="left:1240px;top:324px;width:64px;transform:rotate(90deg)"></div>
+<span class="arrow-label" style="left:1250px;top:354.4px;font-size:12px;transform:none">approved</span>
+<div class="arrow" style="left:1036px;top:505px;width:44px;transform:rotate(180deg)"></div>
+<span class="arrow-label" style="left:1014px;top:484.2px;font-size:11px;transform:translateX(-50%)">draft</span>
+<div class="arrow" style="left:704px;top:505px;width:72px;transform:rotate(180deg)"></div>
+<span class="arrow-label" style="left:668px;top:484.6px;font-size:10.5px;transform:translateX(-50%)">images + draft</span>
+<div class="arrow" style="left:384px;top:505px;width:52px;transform:rotate(180deg)"></div>
+<span class="arrow-label" style="left:358px;top:484.2px;font-size:11px;transform:translateX(-50%)">publish</span>
+<div class="planned" style="left:64px;top:660px;width:430px;height:150px"><div class="planned-title">Planned</div><div class="planned-line">evals/ with the 26-post dataset</div><div class="planned-line">Opik traces for Nova, Brown, Underdoc</div><div class="planned-line">Cloud Run deployment</div><div class="planned-note">Not built yet: dotted, never solid.</div></div>
+<div class="legend" style="left:530px;top:680px"><span class="legend-item"><span class="legend-swatch dark"></span>my step</span><span class="legend-item"><span class="legend-swatch"></span>a system</span><span class="legend-item"><span class="legend-store"></span>data store</span><span class="legend-item"><span class="legend-swatch dashed"></span>planned</span></div>
+<blockquote class="pullquote" style="left:530px;top:744px"><div>I stay on the two decisions that matter:</div><div>what the post argues, and whether it goes out.</div><div class="pullquote-line" style="top:50px">Everything between them runs under rules that can be checked.</div></blockquote>
+<div class="wordmark" style="left:1156px;top:730px;width:180px;height:64px">the underdoc.</div>
+</div>
+</body>
+</html>

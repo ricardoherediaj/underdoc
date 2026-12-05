@@ -1,33 +1,43 @@
 # Diagrams
 
 Every diagram in this repo uses one monochrome style: black ink on white, a serif
-title, sans-serif labels, and a dotted outline for anything that is not built yet.
-Nothing is styled by hand. `scripts/diagram.py` renders a diagram from a JSON spec,
-so a diagram is data you can review, diff and edit like code.
+voice with sans-serif metadata, and a dotted outline for anything that is not built
+yet. Nothing is styled by hand. `scripts/diagram.py` renders a JSON spec to an
+HTML/CSS page and screenshots it at the exact canvas size with headless Chrome, so a
+diagram is data you can review, diff and edit like code.
 
 The reference spec is [specs/underdoc-architecture.json](../specs/underdoc-architecture.json);
-it produces [docs/assets/underdoc-architecture.svg](assets/underdoc-architecture.svg) and its PNG.
+it produces [docs/assets/underdoc-architecture.html](assets/underdoc-architecture.html)
+and its PNG. [docs/assets/underdoc-architecture.svg](assets/underdoc-architecture.svg)
+stays as the content reference for that diagram.
 
 ## When to use this style
 
 Use it for architecture and flow diagrams in docs, READMEs and posts: systems as
 white boxes, human steps as black boxes, numbered steps in order, data stores as
-cylinders. Do not use it for charts of numbers (a plot is not a diagram) or for
-decoration. The brand is monochrome and typographic: no color, no gradients,
-no emoji, no stock imagery.
+cylinders. Use the cover canvas for article covers and social pieces. Do not use it
+for charts of numbers (a plot is not a diagram) or for decoration. The brand is
+monochrome and typographic: no color, no gradients, no emoji, no stock imagery.
 
 ## Style constants
 
-Canvas 1400x900 with 64px margins. Title in `Georgia, 'Times New Roman', serif`
-44px `#000` at y=78; subtitle `'Helvetica Neue', Helvetica, Arial, sans-serif` 17px
-`#555` at y=110; a 1.2px `#000` rule under the header. System boxes rx 10-12,
-stroke `#000` width 2. Step circles r=13 with the numeral 14px bold (white numeral
-on a black box, black numeral on a white box). System names in Georgia 24; step
-labels Helvetica 16; detail text 13.5 `#444`; arrow labels 11 `#555`; arrows `#000`
-1.6 with a triangular marker. Chips rx 12, height 24, 10.5px. Data stores: a path
-plus an ellipse (rx 66, ry 9). Planned work: a dashed box. Wordmark bottom-right.
-The palette is only `#000`, `#fff`, `#555`, `#444`, `#cfcfcf` (and `#777` for the
-dotted "planned" outline).
+The design system is [docs/assets/underdoc.css](assets/underdoc.css), ported from
+the Underdoc brand: `EB Garamond` for the voice, `Inter` for metadata, with local
+fallbacks (`Georgia`, `Helvetica Neue`) when the webfonts are not installed. The
+palette is only black `#000`, white `#fff` and off-black `#1A1A1A` (plus the greys
+`#555`, `#444`, `#cfcfcf` and `#777` for secondary text and the planned outline).
+
+Two canvas presets share the same system:
+
+| Preset | Size | Use |
+| --- | --- | --- |
+| `architecture` | 1400x900 | architecture and flow diagrams, 64px margins |
+| `cover` | 1080x1350 | article covers, 90px margins, poster type scale |
+
+The architecture scale: title 44px serif, subtitle 17px sans `#555`, system names
+24px serif, step labels 16px sans, details 13.5px `#444`, chips 24px tall at 10.5px,
+arrows 1.6px black with a triangular head, data stores as a cylinder. The cover
+preset raises the same tokens (title 72px, labels 30px, details 22px).
 
 ## Spec format
 
@@ -36,10 +46,10 @@ each key is one thing drawn inside it.
 
 | Key | What it is |
 | --- | --- |
-| `canvas` | `[width, height]`, default `[1400, 900]` |
-| `margin` | Left/right margin for the header, default 64 |
+| `canvas` | `"architecture"` (default), `"cover"`, `[width, height]`, or a `WxH` string |
+| `margin` | Left/right margin for the header; the preset picks the default |
 | `title`, `subtitle` | Header text. `title` is required |
-| `description` | The accessible `<desc>`; defaults to the subtitle |
+| `description` | Unused visually; kept for a future accessible output |
 | `sections` | List of `{ "id", "stations": [...] }`. A section is just a reading group; it does not draw anything |
 | `arrows` | List of arrows between stations (or explicit points) |
 | `planned` | The dashed "not built yet" box: `at`, `size`, `title`, `lines`, `note` |
@@ -56,13 +66,13 @@ A station:
 | `tone` | `light` (white box) or `dark` (black box) |
 | `rx`, `stroke_width`, `pad` | Geometry details, default 10, 2, 20 |
 | `system` | System name in serif, e.g. `Underdoc MCP server` |
-| `system_size` | Default 24 |
+| `system_size` | Default from the canvas preset |
 | `chips` | Small pills in the header, e.g. `["FastMCP", "uv"]` |
 | `step` | The numbered circle |
 | `label` | Lines beside the step circle (or alone when there is no step) |
-| `label_size` | Default 16 |
+| `label_size` | Overrides the preset size |
 | `detail` | Smaller secondary lines, e.g. `["writes research.md,"]` |
-| `detail_size` | Default 13.5 |
+| `detail_size` | Overrides the preset size |
 | `mono` | Monospace lines, e.g. a tool name |
 | `lines` | Full-contrast lines for a dark box (accept / revise / cancel) |
 | `panel` | A black inner block: `{ "title", "subtitle" }` |
@@ -99,23 +109,34 @@ facing sides and centres the line on the boxes' overlap. Optional overrides:
 }
 ```
 
-Running the command below writes the SVG and, where QuickLook works, a 1600px-wide PNG:
-
 ```bash
 uv run python scripts/diagram.py specs/underdoc-architecture.json \
-  --svg docs/assets/underdoc-architecture.svg \
+  --html docs/assets/underdoc-architecture.html \
   --png docs/assets/underdoc-architecture.png
+# or the cover canvas: --canvas cover
 ```
 
 ## Renderer note
 
-The renderer is macOS QuickLook, `qlmanage -t -s 1600 -o <dir> <svg>`, which the
-script calls when it exists. When it does not, the script prints one line and
-leaves the SVG. In a container or CI use any SVG renderer instead
-(`rsvg-convert`, `resvg`, Inkscape, or a headless browser) and keep the same
-1600px width. In a headless macOS session qlmanage can produce blank thumbnails;
-the committed PNG was rendered from the same SVG with headless Chrome for that
-reason.
+The PNG is a headless Chrome screenshot at the exact canvas size, with
+`--force-device-scale-factor=2` so the image is crisp:
+
+```bash
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless \
+  --screenshot=out.png --window-size=1400,900 \
+  --force-device-scale-factor=2 --hide-scrollbars page.html
+```
+
+The script finds Chrome itself and writes both files; when Chrome is not installed
+it prints one line and leaves the HTML. If Chrome refuses a flag, the script retries
+with `--headless=new` and says which mode it used. On another machine, any Chrome or
+Chromium build works; the HTML is self-contained, so it can also be printed to PDF.
+
+Text and layout always come from HTML/CSS. Use Nano Banana only for non-text
+imagery (cover backgrounds, an illustration) and place the result as a background
+layer; never let it draw the words. The brand rules for that imagery are in the
+brand notes: monochrome, editorial noir, generous negative space, no stock photos,
+no glossy 3D, no gradients, no emoji.
 
 ## Honesty rule
 

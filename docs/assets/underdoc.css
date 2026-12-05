@@ -1,0 +1,452 @@
+/*
+ * The Underdoc diagram design system.
+ *
+ * Ported from the CodeMarketers course design system for the Underdoc, adapted
+ * for diagrams instead of slides: monochrome only, EB Garamond for the voice and
+ * Inter for metadata, two canvas presets (architecture 1400x900, cover 1080x1350).
+ * Local fallbacks keep the render identical when the webfonts are not installed.
+ */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: #ffffff;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+.canvas {
+  /* palette: strictly monochrome */
+  --ink: #000000;
+  --paper: #ffffff;
+  --off-black: #1a1a1a;
+  --muted: #555555;
+  --body: #444444;
+  --faint: #cfcfcf;
+  --ghost: #777777;
+
+  /* type */
+  --serif: "EB Garamond", Garamond, "Times New Roman", serif;
+  --sans: Inter, -apple-system, "Helvetica Neue", Helvetica, sans-serif;
+  --mono: "SF Mono", Menlo, monospace;
+
+  /* architecture preset: 1400x900 */
+  --title: 44px;
+  --subtitle: 17px;
+  --system: 24px;
+  --label: 16px;
+  --detail: 13.5px;
+  --chip: 10.5px;
+
+  position: relative;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+}
+
+/* cover preset: 1080x1350, the same system at poster scale */
+.canvas.cover {
+  --title: 72px;
+  --subtitle: 24px;
+  --system: 36px;
+  --label: 30px;
+  --detail: 22px;
+  --chip: 14px;
+}
+
+/* ---------- Header ---------- */
+
+.header {
+  position: absolute;
+  left: 64px;
+  right: 64px;
+  top: 0;
+}
+
+.canvas.cover .header {
+  left: 90px;
+  right: 90px;
+}
+
+.title {
+  margin-top: 34px;
+  font-family: var(--serif);
+  font-size: var(--title);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.3px;
+}
+
+.subtitle {
+  margin-top: 16px;
+  font-family: var(--sans);
+  font-size: var(--subtitle);
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.header .rule {
+  margin-top: 19px;
+  border-top: 1.2px solid var(--ink);
+}
+
+/* ---------- Stations ---------- */
+
+.station {
+  position: absolute;
+  padding: 13px 20px 20px;
+  background: var(--paper);
+  border: var(--stroke, 2px) solid var(--ink);
+  border-radius: var(--rx, 10px);
+  overflow: hidden;
+}
+
+.station.dark {
+  background: var(--ink);
+  color: var(--paper);
+  border: none;
+}
+
+.system {
+  font-family: var(--serif);
+  font-size: var(--system);
+  line-height: 1;
+  margin-bottom: 14px;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-left: -9px;
+}
+
+.numeral {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.station.dark .numeral {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.label {
+  font-family: var(--sans);
+  font-size: var(--label);
+  line-height: 20px;
+}
+
+.detail {
+  margin-top: 8px;
+  font-family: var(--sans);
+  font-size: var(--detail);
+  line-height: 19px;
+  color: var(--body);
+}
+
+.station.dark .detail {
+  color: var(--faint);
+}
+
+.mono {
+  margin-top: 8px;
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.lines {
+  margin-top: 8px;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  line-height: 18px;
+}
+
+.chips {
+  position: absolute;
+  top: 14px;
+  right: 22px;
+  display: flex;
+  gap: 10px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 22px;
+  border: 1.2px solid var(--ink);
+  border-radius: 12px;
+  font-family: var(--sans);
+  font-size: var(--chip);
+  white-space: nowrap;
+}
+
+.station.dark .chip {
+  border-color: var(--paper);
+}
+
+.panel {
+  margin-top: 14px;
+  padding: 8px 12px 10px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.panel-title {
+  font-family: var(--serif);
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.panel-sub {
+  margin-top: 2px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.badges {
+  display: grid;
+  grid-template-columns: repeat(4, 60px);
+  gap: 6px 8px;
+  margin-top: 12px;
+}
+
+.badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 10.5px;
+}
+
+.st-note {
+  margin-top: 10px;
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ---------- Data store ---------- */
+
+.store {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  width: 132px;
+  text-align: center;
+}
+
+.store-top {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 18px;
+  padding-bottom: 2px;
+  border: 1.6px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.store-body {
+  height: 37px;
+  margin-top: -9px;
+  padding-top: 12px;
+  border: 1.6px solid var(--ink);
+  border-top: none;
+  border-radius: 0 0 66px 66px / 0 0 9px 9px;
+  background: var(--paper);
+}
+
+.store-label {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.store-detail {
+  display: block;
+  font-family: var(--sans);
+  font-size: 10.5px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+/* ---------- Arrows ---------- */
+
+.arrow {
+  position: absolute;
+  height: 0;
+  border-top: 1.6px solid var(--ink);
+  transform-origin: 0 0;
+}
+
+.arrow::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -4.8px;
+  width: 0;
+  height: 0;
+  border-left: 8px solid var(--ink);
+  border-top: 4.8px solid transparent;
+  border-bottom: 4.8px solid transparent;
+}
+
+.arrow-label {
+  position: absolute;
+  font-family: var(--sans);
+  color: var(--muted);
+  white-space: nowrap;
+  line-height: 1;
+}
+
+/* ---------- Planned work, legend, quote, wordmark ---------- */
+
+.planned {
+  position: absolute;
+  padding: 20px 22px 16px;
+  border: 1.5px dashed var(--ghost);
+  border-radius: 10px;
+}
+
+.planned-title {
+  font-family: var(--serif);
+  font-size: 20px;
+  font-style: italic;
+  color: var(--body);
+  line-height: 24px;
+}
+
+.planned-line {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 22px;
+  color: var(--muted);
+}
+
+.planned-line:first-of-type {
+  margin-top: 12px;
+}
+
+.planned-note {
+  margin-top: 6px;
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--ghost);
+}
+
+.legend {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--body);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  background: var(--paper);
+  border: 1.4px solid var(--ink);
+}
+
+.legend-swatch.dark {
+  background: var(--ink);
+  border: none;
+}
+
+.legend-swatch.dashed {
+  border: 1.2px dashed var(--ghost);
+}
+
+.legend-store {
+  position: relative;
+  width: 20px;
+  height: 8px;
+  margin-top: 4px;
+  border: 1.2px solid var(--ink);
+  border-top: none;
+  border-radius: 0 0 10px 10px / 0 0 3px 3px;
+}
+
+.legend-store::before {
+  content: "";
+  position: absolute;
+  left: -1.2px;
+  right: -1.2px;
+  top: -3px;
+  height: 6px;
+  border: 1.2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.pullquote {
+  position: absolute;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 17px;
+  line-height: 24px;
+  color: #222222;
+}
+
+.pullquote-line {
+  position: absolute;
+  left: 0;
+  font-family: var(--sans);
+  font-style: normal;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.wordmark {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--serif);
+  font-size: 24px;
+}

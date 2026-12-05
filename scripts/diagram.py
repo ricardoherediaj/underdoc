@@ -1,147 +1,67 @@
-"""Render a diagram in the Underdoc monochrome style from a JSON spec.
+"""Render a diagram in the Underdoc style as HTML/CSS, then a PNG with headless Chrome.
 
-The style constants live here, not in the spec: the spec carries the content
-and the layout, this renderer carries the look. Standard library only; the PNG
-step shells out to macOS qlmanage when it is available.
+The style constants live in the design system (docs/assets/underdoc.css), not in
+the spec: the spec carries the content and the layout, the stylesheet carries the
+look. Standard library only; the PNG step shells out to Chrome when it is
+installed.
 """
 
 import argparse
 import json
+import math
+import re
 import shutil
 import subprocess
 import sys
-import tempfile
+from html import escape
 from pathlib import Path
-from xml.sax.saxutils import escape
 
-# --- Style constants -------------------------------------------------------
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CSS = ROOT / "docs" / "assets" / "underdoc.css"
 
-SERIF = "Georgia, 'Times New Roman', serif"
-SANS = "'Helvetica Neue', Helvetica, Arial, sans-serif"
-MONO = "'SF Mono', Menlo, monospace"
+#: the two canvas presets, in CSS pixels
+CANVAS_PRESETS = {"architecture": (1400, 900), "cover": (1080, 1350)}
 
-BLACK = "#000000"
-WHITE = "#ffffff"
-MUTED = "#555555"
-BODY = "#444444"
-FAINT = "#cfcfcf"
-
-TITLE_SIZE = 44
-SUBTITLE_SIZE = 17
+#: Chrome is the renderer; these are the usual names it goes by
+CHROME_CANDIDATES = (
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "google-chrome",
+    "google-chrome-stable",
+    "chromium",
+    "chromium-browser",
+)
 
 #: average glyph width as a fraction of the font size, per family
 WIDTH_FACTOR = {"serif": 0.50, "sans": 0.55, "mono": 0.60}
 
 
 def number(value: float) -> str:
-    """Format a number for SVG: 244 instead of 244.0, 13.5 stays 13.5."""
+    """Format a number for CSS: 244 instead of 244.0, 13.5 stays 13.5."""
     text = f"{value:.2f}".rstrip("0").rstrip(".")
     return text or "0"
 
 
 def text_width(text: str, size: float, family: str = "sans", bold: bool = False) -> float:
-    """Estimate a rendered text width; stdlib has no font metrics."""
+    """Estimate a rendered text width; the browser measures real text, this is for layout."""
     factor = WIDTH_FACTOR[family] + (0.04 if bold else 0)
     return len(text) * size * factor
 
 
-class Svg:
-    """A tiny SVG document builder."""
+def canvas_size(value: str | list[int] | tuple[int, int] | None) -> tuple[int, int]:
+    """Resolve a canvas preset name, a WxH string, or a [width, height] pair."""
+    if value is None:
+        return CANVAS_PRESETS["architecture"]
+    if isinstance(value, str):
+        key = value.strip().lower()
+        if key in CANVAS_PRESETS:
+            return CANVAS_PRESETS[key]
+        match = re.fullmatch(r"(\d+)\s*[x×]\s*(\d+)", key)
+        if not match:
+            raise ValueError(f"unknown canvas: {value!r}")
+        return int(match.group(1)), int(match.group(2))
+    return int(value[0]), int(value[1])
 
-    def __init__(self, width: int, height: int, title: str, description: str) -> None:
-        self.width = width
-        self.height = height
-        self.lines: list[str] = []
-        self.title = title
-        self.description = description
-
-    def add(self, markup: str) -> None:
-        self.lines.append("  " + markup)
-
-    def text(
-        self,
-        x: float,
-        y: float,
-        value: str,
-        size: float,
-        fill: str = BLACK,
-        font: str = SANS,
-        bold: bool = False,
-        italic: bool = False,
-        anchor: str | None = None,
-    ) -> None:
-        attrs = [
-            f'x="{number(x)}"',
-            f'y="{number(y)}"',
-            f'font-family="{font}"',
-            f'font-size="{number(size)}"',
-            f'fill="{fill}"',
-        ]
-        if bold:
-            attrs.append('font-weight="bold"')
-        if italic:
-            attrs.append('font-style="italic"')
-        if anchor:
-            attrs.append(f'text-anchor="{anchor}"')
-        self.add(f"<text {' '.join(attrs)}>{escape(value)}</text>")
-
-    def rect(
-        self,
-        x: float,
-        y: float,
-        width: float,
-        height: float,
-        fill: str = WHITE,
-        stroke: str | None = BLACK,
-        stroke_width: float = 2,
-        rx: float = 0,
-        dash: str | None = None,
-    ) -> None:
-        attrs = [f'x="{number(x)}"', f'y="{number(y)}"', f'width="{number(width)}"', f'height="{number(height)}"']
-        if rx:
-            attrs.append(f'rx="{number(rx)}"')
-        attrs.append(f'fill="{fill}"')
-        if stroke:
-            attrs += [f'stroke="{stroke}"', f'stroke-width="{number(stroke_width)}"']
-        if dash:
-            attrs.append(f'stroke-dasharray="{dash}"')
-        self.add(f"<rect {' '.join(attrs)}/>")
-
-    def line(self, x1: float, y1: float, x2: float, y2: float, stroke: str = BLACK, width: float = 1.6, marker: bool = False) -> None:
-        attrs = [
-            f'x1="{number(x1)}"',
-            f'y1="{number(y1)}"',
-            f'x2="{number(x2)}"',
-            f'y2="{number(y2)}"',
-            f'stroke="{stroke}"',
-            f'stroke-width="{number(width)}"',
-        ]
-        if marker:
-            attrs.append('marker-end="url(#arrow)"')
-        self.add(f"<line {' '.join(attrs)}/>")
-
-    def circle(self, cx: float, cy: float, r: float, fill: str, stroke: str | None = None, stroke_width: float = 1) -> None:
-        attrs = [f'cx="{number(cx)}"', f'cy="{number(cy)}"', f'r="{number(r)}"', f'fill="{fill}"']
-        if stroke:
-            attrs += [f'stroke="{stroke}"', f'stroke-width="{number(stroke_width)}"']
-        self.add(f"<circle {' '.join(attrs)}/>")
-
-    def render(self) -> str:
-        head = (
-            f'<svg xmlns="http://www.w3.org/2000/svg" width="{self.width}" height="{self.height}" '
-            f'viewBox="0 0 {self.width} {self.height}" role="img" aria-labelledby="diagram-title diagram-desc">'
-        )
-        title = f'  <title id="diagram-title">{escape(self.title)}</title>'
-        desc = f'  <desc id="diagram-desc">{escape(self.description)}</desc>'
-        background = f'  <rect width="{self.width}" height="{self.height}" fill="{WHITE}"/>'
-        return "\n".join([head, title, desc, "", "  <defs>", MARKER, "  </defs>", "", background, *self.lines, "</svg>", ""])
-
-
-MARKER = (
-    '    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">\n'
-    '      <path d="M0 0 L10 5 L0 10 z" fill="#000000"/>\n'
-    "    </marker>"
-)
 
 # --- Stations --------------------------------------------------------------
 
@@ -171,7 +91,6 @@ def station_box(station: dict) -> tuple[float, float, float, float]:
     if station.get("store"):
         widths.append(132 + 2 * pad)
     width = max(widths + [120]) + pad
-    # height: content flows from the top; mirror the baseline walk below
     height = 24
     if station.get("system"):
         height = 16 + 0.75 * station.get("system_size", 24) + 28
@@ -191,119 +110,60 @@ def station_box(station: dict) -> tuple[float, float, float, float]:
     return x, y, width, height + 12
 
 
-def paint_chips(svg: Svg, station: dict, x: float, y: float, width: float) -> None:
-    chips = station.get("chips", [])
-    if not chips:
-        return
-    chip_y = y + 14
-    right = x + width - 22
-    for chip in reversed(chips):
-        chip_w = text_width(chip, 10.5) + 48
-        left = right - chip_w
-        svg.rect(left, chip_y, chip_w, 24, rx=12, stroke_width=1.2)
-        svg.text(left + chip_w / 2, chip_y + 16, chip, 10.5, anchor="middle")
-        right = left - 10
-
-
-def paint_store(svg: Svg, cx: float, top: float, store: dict) -> None:
-    rx, ry, body = 66, 9, 28
-    svg.add(
-        f'<path d="M{number(cx - rx)} {number(top)} v{number(body)} '
-        f'a{number(rx)} {number(ry)} 0 0 0 {number(2 * rx)} 0 v-{number(body)}" '
-        f'fill="{WHITE}" stroke="{BLACK}" stroke-width="1.6"/>'
-    )
-    svg.add(
-        f'<ellipse cx="{number(cx)}" cy="{number(top)}" rx="{number(rx)}" ry="{number(ry)}" '
-        f'fill="{WHITE}" stroke="{BLACK}" stroke-width="1.6"/>'
-    )
-    svg.text(cx, top + 16, store["label"], 12, bold=True, anchor="middle")
-    if store.get("detail"):
-        svg.text(cx, top + 29, store["detail"], 10.5, fill=MUTED, anchor="middle")
-
-
-def paint_station(svg: Svg, station: dict) -> None:
+def station_html(station: dict) -> str:
     x, y, width, height = station_box(station)
     dark = station.get("tone") == "dark"
-    fill = BLACK if dark else WHITE
-    stroke = None if dark else station.get("stroke", BLACK)
-    svg.rect(x, y, width, height, fill=fill, stroke=stroke, stroke_width=station.get("stroke_width", 2), rx=station.get("rx", 10))
+    classes = "station dark" if dark else "station light"
+    style = [
+        f"left:{number(x)}px",
+        f"top:{number(y)}px",
+        f"width:{number(width)}px",
+        f"height:{number(height)}px",
+        f"--rx:{number(station.get('rx', 10))}px",
+        f"--stroke:{number(station.get('stroke_width', 2))}px",
+    ]
+    for key, variable in (("system_size", "--system"), ("label_size", "--label"), ("detail_size", "--detail")):
+        if station.get(key) is not None:
+            style.append(f"{variable}:{number(station[key])}px")
+    out = [f'<div class="{classes}" data-station="{escape(station["id"])}" style="{";".join(style)}">']
 
-    ink = WHITE if dark else BLACK
-    sub = FAINT if dark else BODY
-    pad = station.get("pad", 20)
-
-    paint_chips(svg, station, x, y, width)
-
+    chips = station.get("chips", [])
+    if chips:
+        out.append('<div class="chips">' + "".join(f'<span class="chip">{escape(chip)}</span>' for chip in chips) + "</div>")
     if station.get("system"):
-        system_size = station.get("system_size", 24)
-        baseline = y + 16 + 0.75 * system_size
-        svg.text(x + pad, baseline, station["system"], system_size, fill=ink, font=SERIF)
-    else:
-        baseline = None
-
-    # the step row: a numbered circle plus the label lines beside it
-    cursor = (baseline + 28) if baseline is not None else (y + 26)
-    if station.get("step") is not None:
-        radius = 12.5 if station.get("system") else 13
-        numeral_size = 13.5 if station.get("system") else 14
-        cx = x + 24
-        svg.circle(cx, cursor, radius, fill=ink)
-        svg.text(cx, cursor + numeral_size * 0.36, str(station["step"]), numeral_size, fill=fill, bold=True, anchor="middle")
-        label_size = station.get("label_size", 16)
-        for index, line in enumerate(station.get("label", [])):
-            svg.text(cx + 22, cursor + 6 + index * 20, line, label_size, fill=ink)
-    elif station.get("label"):
-        for index, line in enumerate(station.get("label", [])):
-            svg.text(x + pad, cursor + index * 19, line, station.get("label_size", 16), fill=ink)
-
-    last = cursor + 6 + 20 * max(0, len(station.get("label", [])) - 1)
-
-    detail_size = station.get("detail_size", 13.5)
-    for index, line in enumerate(station.get("detail", [])):
-        svg.text(x + pad, last + 26 + index * 19, line, detail_size, fill=sub)
-
-    last = last + (26 + 19 * (len(station.get("detail", [])) - 1) if station.get("detail") else 0)
-
-    for index, line in enumerate(station.get("mono", [])):
-        svg.text(x + pad, last + 26 + index * 18, line, 11, fill=ink, font=MONO)
-
+        out.append(f'<div class="system">{escape(station["system"])}</div>')
+    if station.get("step") is not None or station.get("label"):
+        out.append('<div class="step">')
+        if station.get("step") is not None:
+            out.append(f'<span class="numeral">{escape(str(station["step"]))}</span>')
+        if station.get("label"):
+            out.append('<div class="label">' + "".join(f"<div>{escape(line)}</div>" for line in station["label"]) + "</div>")
+        out.append("</div>")
+    if station.get("detail"):
+        out.append('<div class="detail">' + "".join(f"<div>{escape(line)}</div>" for line in station["detail"]) + "</div>")
     if station.get("mono"):
-        last += 26 + 18 * (len(station["mono"]) - 1)
-
-    for index, line in enumerate(station.get("lines", [])):
-        svg.text(x + pad, last + 26 + index * 18, line, 12.5, fill=ink)
-
+        out.append('<div class="mono">' + "".join(f"<div>{escape(line)}</div>" for line in station["mono"]) + "</div>")
     if station.get("lines"):
-        last += 26 + 18 * (len(station["lines"]) - 1)
-
+        out.append('<div class="lines">' + "".join(f"<div>{escape(line)}</div>" for line in station["lines"]) + "</div>")
     if station.get("panel"):
         panel = station["panel"]
-        panel_y = last + 16
-        svg.rect(x + pad, panel_y, width - 2 * pad, 40, fill=BLACK, stroke=None, rx=6)
-        svg.text(x + pad + 12, panel_y + 21, panel["title"], 15, fill=WHITE, font=SERIF)
-        if panel.get("subtitle"):
-            svg.text(x + pad + 12, panel_y + 34, panel["subtitle"], 10.5, fill=FAINT)
-        last = panel_y + 40
-
+        subtitle = f'<div class="panel-sub">{escape(panel["subtitle"])}</div>' if panel.get("subtitle") else ""
+        out.append(f'<div class="panel"><div class="panel-title">{escape(panel["title"])}</div>{subtitle}</div>')
     badges = station.get("badges", [])
     if badges:
-        columns = station.get("badge_columns", 4)
-        badge_w = 60
-        gap = 8
-        start = last + 12
-        for index, badge in enumerate(badges):
-            row, column = divmod(index, columns)
-            bx = x + pad + column * (badge_w + gap)
-            by = start + row * 22
-            svg.rect(bx, by, badge_w, 16, rx=8, stroke_width=1)
-            svg.text(bx + badge_w / 2, by + 11.5, badge, 10.5, anchor="middle")
-        last = start + 22 * ((len(badges) + columns - 1) // columns)
-
+        out.append('<div class="badges">' + "".join(f'<span class="badge">{escape(badge)}</span>' for badge in badges) + "</div>")
     if station.get("note"):
-        svg.text(x + pad, last + 18, station["note"], 11, fill=MUTED)
-
+        out.append(f'<div class="st-note">{escape(station["note"])}</div>')
     if station.get("store"):
-        paint_store(svg, x + width / 2, y + height - 45, station["store"])
+        store = station["store"]
+        detail = f'<span class="store-detail">{escape(store["detail"])}</span>' if store.get("detail") else ""
+        out.append(
+            '<div class="store"><div class="store-top">'
+            f'<span class="store-label">{escape(store["label"])}</span>'
+            f'</div><div class="store-body">{detail}</div></div>'
+        )
+    out.append("</div>")
+    return "\n".join(out)
 
 
 # --- Arrows ----------------------------------------------------------------
@@ -313,201 +173,254 @@ def station_index(stations: dict[str, dict]) -> dict[str, tuple[float, float, fl
     return {key: station_box(value) for key, value in stations.items()}
 
 
-def paint_arrow(svg: Svg, arrow: dict, boxes: dict[str, tuple[float, float, float, float]]) -> None:
+def overlap_mid(start_a: float, size_a: float, start_b: float, size_b: float) -> float:
+    return max(start_a, start_b) + (min(start_a + size_a, start_b + size_b) - max(start_a, start_b)) / 2
+
+
+def arrow_geometry(arrow: dict, boxes: dict[str, tuple[float, float, float, float]]) -> tuple[float, float, float, float]:
+    """Return the (x1, y1, x2, y2) of an arrow: explicit points, an override, or the facing sides."""
     if "points" in arrow:
         (x1, y1), (x2, y2) = arrow["points"]
-    else:
-        fx, fy, fw, fh = boxes[arrow["from"]]
-        tx, ty, tw, th = boxes[arrow["to"]]
-        gap = 8
-        if arrow.get("y") is not None:
-            y = arrow["y"]
-            if fx + fw <= tx:
-                x1, x2 = fx + fw, tx - gap
-            elif tx + tw <= fx:
-                x1, x2 = fx, tx + tw + gap
-            else:
-                x1, x2 = fx + fw, tx
-            svg.line(x1, y, x2, y, width=1.6, marker=True)
-            label_x = arrow.get("label_x", (x1 + x2) / 2)
-            svg.text(label_x, y - 12, arrow["label"], arrow.get("label_size", 11), fill=MUTED, anchor=arrow.get("label_anchor", "middle"))
-            return
-        if arrow.get("x") is not None:
-            x = arrow["x"]
-            if fy + fh <= ty:
-                y1, y2 = fy + fh, ty - gap
-            elif ty + th <= fy:
-                y1, y2 = fy, ty + th + gap
-            else:
-                y1, y2 = fy + fh, ty
-            svg.line(x, y1, x, y2, width=1.6, marker=True)
-            svg.text(
-                arrow.get("label_x", x + 10), arrow.get("label_y", (y1 + y2) / 2), arrow["label"], arrow.get("label_size", 12), fill=MUTED
-            )
-            return
-        # automatic: pick the facing sides and centre on the overlap
+        return x1, y1, x2, y2
+    fx, fy, fw, fh = boxes[arrow["from"]]
+    tx, ty, tw, th = boxes[arrow["to"]]
+    gap = 8
+    if arrow.get("y") is not None:
+        y = arrow["y"]
         if fx + fw <= tx:
-            y = max(fy, ty) + (min(fy + fh, ty + th) - max(fy, ty)) / 2
-            x1, x2 = fx + fw, tx - gap
-        elif tx + tw <= fx:
-            y = max(fy, ty) + (min(fy + fh, ty + th) - max(fy, ty)) / 2
-            x1, x2 = fx, tx + tw + gap
-        elif fy + fh <= ty:
-            x = max(fx, tx) + (min(fx + fw, tx + tw) - max(fx, tx)) / 2
-            y1, y2 = fy + fh, ty - gap
-            svg.line(x, y1, x, y2, width=1.6, marker=True)
-            svg.text(
-                arrow.get("label_x", x + 10), arrow.get("label_y", (y1 + y2) / 2), arrow["label"], arrow.get("label_size", 12), fill=MUTED
-            )
-            return
-        else:
-            x1, y1 = fx + fw / 2, fy + fh / 2
-            x2, y2 = tx + tw / 2, ty + th / 2
-        svg.line(x1, y, x2, y, width=1.6, marker=True)
-        svg.text(
-            arrow.get("label_x", (x1 + x2) / 2),
-            arrow.get("label_y", y - 12),
-            arrow["label"],
-            arrow.get("label_size", 11),
-            fill=MUTED,
-            anchor=arrow.get("label_anchor", "middle"),
-        )
-        return
-    svg.line(x1, y1, x2, y2, width=arrow.get("width", 1.6), marker=True)
-    if arrow.get("label"):
-        svg.text(
-            arrow.get("label_x", (x1 + x2) / 2),
-            arrow.get("label_y", min(y1, y2) - 12),
-            arrow["label"],
-            arrow.get("label_size", 11),
-            fill=MUTED,
-            anchor=arrow.get("label_anchor", "middle"),
-        )
+            return fx + fw, y, tx - gap, y
+        if tx + tw <= fx:
+            return fx, y, tx + tw + gap, y
+        return fx + fw, y, tx, y
+    if arrow.get("x") is not None:
+        x = arrow["x"]
+        if fy + fh <= ty:
+            return x, fy + fh, x, ty - gap
+        if ty + th <= fy:
+            return x, fy, x, ty + th + gap
+        return x, fy + fh, x, ty
+    if fx + fw <= tx:
+        y = overlap_mid(fy, fh, ty, th)
+        return fx + fw, y, tx - gap, y
+    if tx + tw <= fx:
+        y = overlap_mid(fy, fh, ty, th)
+        return fx, y, tx + tw + gap, y
+    if fy + fh <= ty:
+        x = overlap_mid(fx, fw, tx, tw)
+        return x, fy + fh, x, ty - gap
+    return fx + fw / 2, fy + fh / 2, tx + tw / 2, ty + th / 2
+
+
+def arrow_label(arrow: dict, x1: float, y1: float, x2: float, y2: float) -> tuple[float, float, float, str]:
+    """Return (x, baseline, size, anchor) for an arrow's label."""
+    vertical = abs(y2 - y1) > abs(x2 - x1)
+    size = arrow.get("label_size", 12 if vertical else 11)
+    if vertical:
+        x = arrow.get("label_x", x1 + 10)
+        baseline = arrow.get("label_y", (y1 + y2) / 2 + size * 0.35)
+        anchor = arrow.get("label_anchor", "start")
+    else:
+        x = arrow.get("label_x", (x1 + x2) / 2)
+        baseline = arrow.get("label_y", y1 - 12)
+        anchor = arrow.get("label_anchor", "middle")
+    if arrow.get("label_x") is not None:
+        x = arrow["label_x"]
+    if arrow.get("label_y") is not None:
+        baseline = arrow["label_y"]
+    if arrow.get("label_anchor") is not None:
+        anchor = arrow["label_anchor"]
+    return x, baseline, size, anchor
+
+
+def arrow_html(arrow: dict, boxes: dict[str, tuple[float, float, float, float]]) -> str:
+    x1, y1, x2, y2 = arrow_geometry(arrow, boxes)
+    length = math.hypot(x2 - x1, y2 - y1)
+    angle = math.degrees(math.atan2(y2 - y1, x2 - x1))
+    line = (
+        f'<div class="arrow" style="left:{number(x1)}px;top:{number(y1)}px;'
+        f'width:{number(length)}px;transform:rotate({number(angle)}deg)"></div>'
+    )
+    if not arrow.get("label"):
+        return line
+    x, baseline, size, anchor = arrow_label(arrow, x1, y1, x2, y2)
+    shift = {"middle": "translateX(-50%)", "end": "translateX(-100%)"}.get(anchor, "none")
+    label = (
+        f'<span class="arrow-label" style="left:{number(x)}px;top:{number(baseline - size * 0.8)}px;'
+        f'font-size:{number(size)}px;transform:{shift}">{escape(arrow["label"])}</span>'
+    )
+    return line + "\n" + label
 
 
 # --- Free elements ---------------------------------------------------------
 
 
-def paint_planned(svg: Svg, planned: dict) -> None:
+def planned_html(planned: dict) -> str:
     x, y = planned.get("at", [64, 660])
     width, height = planned.get("size", [430, 150])
-    svg.rect(x, y, width, height, rx=10, stroke="#777777", stroke_width=1.5, dash="6 5")
-    svg.text(x + 22, y + 36, planned.get("title", "Planned"), 20, fill=BODY, font=SERIF, italic=True)
-    for index, line in enumerate(planned.get("lines", [])):
-        svg.text(x + 22, y + 68 + index * 22, line, 13.5, fill=MUTED)
-    if planned.get("note"):
-        svg.text(x + 22, y + height - 16, planned["note"], 11, fill="#777777")
+    lines = "".join(f'<div class="planned-line">{escape(line)}</div>' for line in planned.get("lines", []))
+    note = f'<div class="planned-note">{escape(planned["note"])}</div>' if planned.get("note") else ""
+    return (
+        f'<div class="planned" style="left:{number(x)}px;top:{number(y)}px;width:{number(width)}px;height:{number(height)}px">'
+        f'<div class="planned-title">{escape(planned.get("title", "Planned"))}</div>{lines}{note}</div>'
+    )
 
 
-LEGEND_GAP = 30
-
-
-def paint_legend(svg: Svg, legend: dict) -> None:
+def legend_html(legend: dict) -> str:
     x, y = legend.get("at", [530, 680])
+    items = []
     for item in legend.get("items", []):
         kind = item.get("kind", "swatch")
         if kind == "store":
-            svg.add(f'<path d="M{number(x)} {number(y + 4)} v8 a10 3 0 0 0 20 0 v-8" fill="{WHITE}" stroke="{BLACK}" stroke-width="1.2"/>')
-            svg.add(
-                f'<ellipse cx="{number(x + 10)}" cy="{number(y + 4)}" rx="10" ry="3" fill="{WHITE}" stroke="{BLACK}" stroke-width="1.2"/>'
-            )
-            marker_width, label_gap = 20, 10
+            mark = '<span class="legend-store"></span>'
         elif kind == "dashed":
-            svg.rect(x, y, 12, 12, stroke="#777777", stroke_width=1.2, dash="3 2")
-            marker_width, label_gap = 12, 8
+            mark = '<span class="legend-swatch dashed"></span>'
         else:
-            tone = item.get("tone", "light")
-            svg.rect(x, y, 12, 12, fill=BLACK if tone == "dark" else WHITE, stroke=None if tone == "dark" else BLACK, stroke_width=1.4)
-            marker_width, label_gap = 12, 8
-        svg.text(x + marker_width + label_gap, y + 11, item["label"], 11, fill=BODY)
-        x += marker_width + label_gap + text_width(item["label"], 11) + LEGEND_GAP
+            mark = '<span class="legend-swatch dark"></span>' if item.get("tone") == "dark" else '<span class="legend-swatch"></span>'
+        items.append(f'<span class="legend-item">{mark}{escape(item["label"])}</span>')
+    return f'<div class="legend" style="left:{number(x)}px;top:{number(y)}px">' + "".join(items) + "</div>"
 
 
-def paint_note(svg: Svg, note: dict) -> None:
+def pullquote_html(note: dict) -> str:
     x, y = note.get("at", [530, 744])
-    for index, line in enumerate(note.get("quote", [])):
-        svg.text(x, y + index * 24, line, 17, fill="#222222", font=SERIF, italic=True)
+    quote = "".join(f"<div>{escape(line)}</div>" for line in note.get("quote", []))
+    line = ""
     if note.get("line"):
-        svg.text(x, note.get("line_y", y + 50), note["line"], 11.5, fill=MUTED)
+        top = note.get("line_y", y + 50) - y
+        line = f'<div class="pullquote-line" style="top:{number(top)}px">{escape(note["line"])}</div>'
+    return f'<blockquote class="pullquote" style="left:{number(x)}px;top:{number(y)}px">{quote}{line}</blockquote>'
 
 
-def paint_wordmark(svg: Svg, wordmark: dict) -> None:
+def wordmark_html(wordmark: dict) -> str:
     x, y = wordmark.get("at", [1156, 730])
     width, height = wordmark.get("size", [180, 64])
-    svg.rect(x, y, width, height, fill=BLACK, rx=4)
-    svg.text(x + width / 2, y + height / 2 + 9, wordmark.get("text", "the underdoc."), 24, fill=WHITE, font=SERIF, anchor="middle")
+    return (
+        f'<div class="wordmark" style="left:{number(x)}px;top:{number(y)}px;'
+        f'width:{number(width)}px;height:{number(height)}px">{escape(wordmark.get("text", "the underdoc."))}</div>'
+    )
 
 
 # --- Document --------------------------------------------------------------
 
 
-def build(spec: dict) -> str:
-    width, height = spec.get("canvas", [1400, 900])
-    margin = spec.get("margin", 64)
-    svg = Svg(width, height, spec["title"], spec.get("description", spec.get("subtitle", "")))
-
-    svg.text(margin, 78, spec["title"], TITLE_SIZE, font=SERIF)
-    if spec.get("subtitle"):
-        svg.text(margin, 110, spec["subtitle"], SUBTITLE_SIZE, fill=MUTED)
-    svg.line(margin, 130, width - margin, 130, width=1.2)
+def build(spec: dict, css: str) -> str:
+    """Render a spec to a standalone HTML page with the design system inlined."""
+    width, height = canvas_size(spec.get("canvas"))
+    preset = "cover" if (width, height) == CANVAS_PRESETS["cover"] else "architecture"
+    margin = 90 if preset == "cover" else spec.get("margin", 64)
 
     stations: dict[str, dict] = {}
+    body: list[str] = []
+    header = [f'<header class="header" style="left:{margin}px;right:{margin}px">']
+    header.append(f'<h1 class="title">{escape(spec["title"])}</h1>')
+    if spec.get("subtitle"):
+        header.append(f'<p class="subtitle">{escape(spec["subtitle"])}</p>')
+    header.append('<div class="rule"></div></header>')
+    body.append("\n".join(header))
+
     for section in spec.get("sections", []):
         for station in section.get("stations", []):
             stations[station["id"]] = station
-            paint_station(svg, station)
+            body.append(station_html(station))
 
     boxes = station_index(stations)
     for arrow in spec.get("arrows", []):
-        paint_arrow(svg, arrow, boxes)
+        body.append(arrow_html(arrow, boxes))
 
     if spec.get("planned"):
-        paint_planned(svg, spec["planned"])
+        body.append(planned_html(spec["planned"]))
     if spec.get("legend"):
-        paint_legend(svg, spec["legend"])
+        body.append(legend_html(spec["legend"]))
     if spec.get("note"):
-        paint_note(svg, spec["note"])
+        body.append(pullquote_html(spec["note"]))
     if spec.get("wordmark"):
-        paint_wordmark(svg, spec["wordmark"])
+        body.append(wordmark_html(spec["wordmark"]))
 
-    return svg.render()
+    return "\n".join(
+        [
+            "<!doctype html>",
+            '<html lang="en">',
+            "<head>",
+            '<meta charset="utf-8">',
+            f"<title>{escape(spec['title'])}</title>",
+            "<style>",
+            css.rstrip(),
+            "</style>",
+            "</head>",
+            "<body>",
+            f'<div class="canvas {preset}" style="width:{width}px;height:{height}px">',
+            *body,
+            "</div>",
+            "</body>",
+            "</html>",
+            "",
+        ]
+    )
 
 
-def render_png(svg_path: Path, png_path: Path, width: int = 1600) -> bool:
-    """Render the SVG to a PNG with macOS qlmanage; return False when it is unavailable."""
-    qlmanage = shutil.which("qlmanage")
-    if qlmanage is None:
-        print(f"qlmanage not found: wrote {svg_path} only, no PNG rendered")
+def find_chrome() -> str | None:
+    """Return the Chrome binary: the macOS app bundle or a command on PATH."""
+    for candidate in CHROME_CANDIDATES:
+        if candidate.startswith("/"):
+            if Path(candidate).exists():
+                return candidate
+        else:
+            found = shutil.which(candidate)
+            if found:
+                return found
+    return None
+
+
+def render_png(html_path: Path, png_path: Path, width: int, height: int) -> bool:
+    """Screenshot the HTML at the exact canvas size (2x); return False when Chrome is unavailable."""
+    chrome = find_chrome()
+    if chrome is None:
+        print(f"Chrome not found: wrote {html_path} only, no PNG rendered")
         return False
-    with tempfile.TemporaryDirectory() as tmp:
-        result = subprocess.run(
-            [qlmanage, "-t", "-s", str(width), "-o", tmp, str(svg_path.resolve())], check=False, capture_output=True, text=True
-        )
-        produced = Path(tmp) / f"{svg_path.name}.png"
-        if result.returncode != 0 or not produced.exists():
-            print(f"qlmanage failed to render {svg_path}: {result.stderr.strip() or result.stdout.strip()}", file=sys.stderr)
-            return False
-        png_path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(produced, png_path)
-    return True
+    png_path.parent.mkdir(parents=True, exist_ok=True)
+    command = [
+        chrome,
+        "--headless",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        f"--screenshot={png_path.resolve()}",
+        f"--window-size={width},{height}",
+        "--force-device-scale-factor=2",
+        html_path.resolve().as_uri(),
+    ]
+    result = subprocess.run(command, check=False, capture_output=True, text=True)
+    if result.returncode == 0 and png_path.exists():
+        return True
+    # older or newer Chrome may refuse the mode or the flag; retry with the new headless mode
+    command[1] = "--headless=new"
+    retry = subprocess.run(command, check=False, capture_output=True, text=True)
+    if retry.returncode == 0 and png_path.exists():
+        print("rendered with --headless=new (--headless was refused)")
+        return True
+    print(f"Chrome failed to render {html_path}: {retry.stderr.strip() or retry.stdout.strip()}", file=sys.stderr)
+    return False
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("spec", type=Path, help="JSON spec of the diagram")
-    parser.add_argument("--svg", type=Path, help="where to write the SVG")
-    parser.add_argument("--png", type=Path, help="where to write the PNG (needs qlmanage)")
+    parser.add_argument("--html", type=Path, help="where to write the HTML")
+    parser.add_argument("--png", type=Path, help="where to write the PNG (needs Chrome)")
+    parser.add_argument("--canvas", help="canvas preset or size: architecture, cover, or 1400x900")
+    parser.add_argument("--css", type=Path, default=DEFAULT_CSS, help="the design system stylesheet")
     args = parser.parse_args(argv)
 
     spec = json.loads(args.spec.read_text())
-    svg_text = build(spec)
-    svg_path = args.svg or args.spec.with_suffix(".svg")
-    svg_path.parent.mkdir(parents=True, exist_ok=True)
-    svg_path.write_text(svg_text)
-    print(f"wrote {svg_path}")
+    if args.canvas:
+        spec["canvas"] = args.canvas
+    width, height = canvas_size(spec.get("canvas"))
+    html_text = build(spec, args.css.read_text())
+    html_path = args.html or args.spec.with_suffix(".html")
+    html_path.parent.mkdir(parents=True, exist_ok=True)
+    html_path.write_text(html_text)
+    print(f"wrote {html_path} ({width}x{height})")
 
     if args.png:
-        render_png(svg_path, args.png)
+        render_png(html_path, args.png, width, height)
     return 0
 
 
