@@ -56,7 +56,6 @@ def _get_opencode_go_model(model_id: str, schema: Optional[Type[BaseModel]] = No
     return model
 
 
-
 def get_chat_model(model_id: str, schema: Optional[Type[BaseModel]] = None) -> BaseChatModel | TrackedLangChainModel:
     """
     Initializes and returns a chat model from the centralized configuration.
