@@ -1,0 +1,154 @@
+{
+  "canvas": [1400, 900],
+  "margin": 64,
+  "title": "The architecture of the Underdoc writing system",
+  "subtitle": "Seven steps from an approved idea to a Substack draft in my voice, and the systems that carry them.",
+  "description": "Seven numbered steps from an approved idea to a Substack draft: Nova researches, the Underdoc MCP server proposes an angle and structure, Ricardo approves through MCP elicitation, Brown writes and reviews against voice/ and its eight gates, the server uploads images and creates the draft, and Ricardo publishes by hand. A dotted box marks what is planned: evals, Opik traces and Cloud Run.",
+  "sections": [
+    {
+      "id": "row-a",
+      "stations": [
+        {
+          "id": "server-top",
+          "at": [592, 150],
+          "size": [744, 198],
+          "rx": 12,
+          "system": "Underdoc MCP server",
+          "chips": ["FastMCP", "uv", "MCP client · Claude Code / Cursor"]
+        },
+        {
+          "id": "brief",
+          "at": [64, 196],
+          "size": [180, 96],
+          "rx": 10,
+          "tone": "dark",
+          "step": 1,
+          "label": ["I write the idea", "and the brief"],
+          "detail": ["angle · structure · sources"]
+        },
+        {
+          "id": "nova",
+          "at": [304, 160],
+          "size": [216, 190],
+          "rx": 10,
+          "system": "Nova",
+          "step": 2,
+          "label": ["Researches", "the brief"],
+          "detail": ["writes research.md,", "one source per claim."],
+          "store": {"label": "Postgres", "detail": "research state"}
+        },
+        {
+          "id": "propose",
+          "at": [614, 204],
+          "size": [310, 116],
+          "rx": 8,
+          "stroke_width": 1.5,
+          "step": 3,
+          "label": ["Proposes the angle and structure"],
+          "label_size": 15.5,
+          "detail": ["angle: the thesis and the takeaway", "structure: the bucket's sections", "loads voice rules + corpus posts"],
+          "detail_size": 13
+        },
+        {
+          "id": "approve",
+          "at": [982, 196],
+          "size": [332, 128],
+          "rx": 10,
+          "tone": "dark",
+          "step": 4,
+          "label": ["I approve the proposal"],
+          "detail": ["MCP elicitation, in my client"],
+          "detail_size": 12,
+          "lines": ["accept → write the draft", "revise → back to step 3", "cancel → nothing is written"]
+        }
+      ]
+    },
+    {
+      "id": "row-b",
+      "stations": [
+        {
+          "id": "brown",
+          "at": [1036, 396],
+          "size": [300, 224],
+          "rx": 12,
+          "system": "Brown",
+          "chips": ["LangGraph"],
+          "step": 5,
+          "label": ["Writes and reviews"],
+          "detail": ["the draft against voice/."],
+          "panel": {"title": "voice/", "subtitle": "rules · corpus · eight gates"},
+          "badges": ["G-01", "G-02", "G-03", "G-04", "G-05", "G-06", "G-07", "G-08"],
+          "note": "eight deterministic gates"
+        },
+        {
+          "id": "server-draft",
+          "at": [704, 420],
+          "size": [280, 150],
+          "rx": 10,
+          "system": "Underdoc MCP server",
+          "system_size": 17,
+          "step": 6,
+          "label": ["Uploads the images and", "creates the draft"],
+          "label_size": 15,
+          "mono": ["create_substack_draft"],
+          "detail": ["no publish method exists."],
+          "detail_size": 10.5
+        },
+        {
+          "id": "substack",
+          "at": [384, 430],
+          "size": [240, 140],
+          "rx": 10,
+          "system": "Substack",
+          "system_size": 22,
+          "detail": ["the draft lands here,", "images uploaded first.", "publishing stays manual."],
+          "detail_size": 14
+        },
+        {
+          "id": "publish",
+          "at": [64, 440],
+          "size": [260, 110],
+          "rx": 10,
+          "tone": "dark",
+          "step": 7,
+          "label": ["I publish by hand"],
+          "detail": ["the post goes out only", "when I hit publish."],
+          "detail_size": 11.5
+        }
+      ]
+    }
+  ],
+  "arrows": [
+    {"from": "brief", "to": "nova", "label": "brief"},
+    {"from": "nova", "to": "server-top", "label": "research.md", "y": 244},
+    {"from": "propose", "to": "approve", "label": "proposal"},
+    {"from": "approve", "to": "propose", "label": "revise", "y": 310, "label_y": 300},
+    {"from": "approve", "to": "brown", "label": "approved", "x": 1240, "label_x": 1250, "label_y": 364, "label_size": 12},
+    {"from": "brown", "to": "server-draft", "label": "draft", "y": 505},
+    {"from": "server-draft", "to": "substack", "label": "images + draft", "y": 505, "label_size": 10.5},
+    {"from": "substack", "to": "publish", "label": "publish", "y": 505}
+  ],
+  "planned": {
+    "at": [64, 660],
+    "size": [430, 150],
+    "title": "Planned",
+    "lines": ["evals/ with the 26-post dataset", "Opik traces for Nova, Brown, Underdoc", "Cloud Run deployment"],
+    "note": "Not built yet: dotted, never solid."
+  },
+  "legend": {
+    "at": [530, 680],
+    "items": [
+      {"kind": "swatch", "tone": "dark", "label": "my step"},
+      {"kind": "swatch", "tone": "light", "label": "a system"},
+      {"kind": "store", "label": "data store"},
+      {"kind": "dashed", "label": "planned"}
+    ]
+  },
+  "note": {
+    "at": [530, 744],
+    "quote": ["I stay on the two decisions that matter:", "what the post argues, and whether it goes out."],
+    "line": "Everything between them runs under rules that can be checked.",
+    "line_y": 794
+  },
+  "wordmark": {"at": [1156, 730], "size": [180, 64], "text": "the underdoc."}
+}
