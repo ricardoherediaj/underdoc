@@ -143,10 +143,23 @@ make help
 ## Running the Server
 
 ```bash
-uv run python -m src.server                    # stdio, the default
-uv run python -m src.server --transport http   # HTTP on http://127.0.0.1:8000
-make run                                      # the stdio start, needs a local .env
-make inspect                                  # open the server in the MCP Inspector
+uv run python -m src.server                          # stdio, the default
+uv run python -m src.server --transport http         # HTTP on http://127.0.0.1:8000
+uv run python -m src.server --transport http --host 0.0.0.0 --port 8080
+make run                                            # the stdio start, needs a local .env
+make inspect                                        # open the server in the MCP Inspector
+```
+
+Transport, host and port are flags first, then environment variables, then defaults:
+`UNDERDOC_TRANSPORT` (default `stdio`), `UNDERDOC_HOST` (default `127.0.0.1`) and
+`UNDERDOC_PORT` (falling back to `PORT`, default `8000`).
+
+The same image serves HTTP for Cloud Run or any Docker host: the Dockerfile defaults to
+HTTP on `0.0.0.0` and takes the port from `PORT`.
+
+```bash
+docker build -t underdoc-mcp .
+docker run --rm -p 8080:8080 -e PORT=8080 underdoc-mcp   # MCP over HTTP at http://localhost:8080/mcp
 ```
 
 The server prints the FastMCP banner and `Starting MCP server 'underdoc' with transport 'stdio'`. Over stdio it exits cleanly on EOF, for example with stdin from `/dev/null`.
