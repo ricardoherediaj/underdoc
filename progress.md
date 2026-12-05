@@ -40,6 +40,7 @@ Product work outside the certification path (weekdays, never blocking): s0-005, 
 ## Decisions
 
 - 2026-10-24 writer and editor model: `opencode_go:deepseek-v4-pro`. On the 3-post tuning set it wrote every post (VoiceAdherence 0.896 / 0.800 / 0.778, `no_invented_biography` 1.0 on the bridge post); GLM-5.3 took about 43 minutes per post and was stopped.
+- 2026-12-05 writer and editor model: `opencode_go:gpt-6-luna` in `configs/underdoc-luna.yaml`, the `.mcp.json` default. DeepSeek V4 Pro returned `content_filter` with no text twice on a real post; Luna produced `article.md`. `underdoc-fallback.yaml` and `underdoc-glm.yaml` stay as fallbacks. ADR: docs/build-log/0003-brown-luna-writer.md.
 - 2026-10-24 Nova is imported from `research_agent_part_3` (deployable: auth and Docker, needed by S4 anyway).
 
 ## Open items

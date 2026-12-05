@@ -1,0 +1,53 @@
+# Default Underdoc config (.mcp.json brown CONFIG_FILE).
+# Writer and editor nodes run on opencode_go:gpt-6-luna (2026-12-05): on a real post,
+# deepseek-v4-pro returned `content_filter` with no text twice on write_article, while
+# gpt-6-luna on write_article, edit_article and edit_selected_text produced article.md
+# on the second retry.
+# Fallbacks: set CONFIG_FILE in .mcp.json to configs/underdoc-fallback.yaml (deepseek-v4-pro
+# writer) or configs/underdoc-glm.yaml (GLM writer), then restart the brown MCP server.
+# See docs/build-log/0003-brown-luna-writer.md.
+context:
+  article_guideline_loader: "markdown"
+  article_guideline_uri: "article_guideline.md"
+  research_loader: "markdown"
+  research_uri: "research.md"
+  article_loader: "markdown"
+  article_renderer: "markdown"
+  article_uri: "article.md"
+  profiles_loader: "markdown"
+  profiles_uri: "inputs/profiles/underdoc"
+  character_profile: "ricardo_heredia.md"
+  examples_loader: "markdown"
+  examples_uri: "inputs/examples/underdoc"
+memory:
+  checkpointer: "in_memory"
+num_reviews: 3
+max_reviews_per_iteration: 5
+slop_gate:
+  # Harness G-05 hits are fed into the review loop as `mechanics` reviews. Path: UNDERDOC_HARNESS_PATH.
+  enabled: true
+nodes:
+  generate_media_items:
+    model_id: "opencode_go:deepseek-v4.1-flash"
+    model_config: {}
+    tools:
+      mermaid_diagram_generator:
+        model_id: "opencode_go:deepseek-v4.1-flash"
+        config: {}
+  write_article:
+    # v4.1-flash returns `content_filter` with no text on the full writer prompt (2026-10-22).
+    # deepseek-v4-pro returned `content_filter` with no text twice on a real post (2026-12-05).
+    model_id: "opencode_go:gpt-6-luna"
+    model_config: {}
+  review_article:
+    model_id: "opencode_go:gpt-6-luna"
+    model_config: {}
+  edit_article:
+    model_id: "opencode_go:gpt-6-luna"
+    model_config: {}
+  review_selected_text:
+    model_id: "opencode_go:gpt-6-luna"
+    model_config: {}
+  edit_selected_text:
+    model_id: "opencode_go:gpt-6-luna"
+    model_config: {}
