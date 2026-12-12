@@ -22,7 +22,7 @@ Each rule says when it applies and why.
 10. The repo is the system of record. Engram keeps the why and pointers; when they disagree, the repo wins.
 11. Use SDD (file-based openspec artifacts, linked to a feature id) when a feature is large or ambiguous enough that a written spec saves rework. Small features go straight to code.
 12. For a risky change (auth, deploy, secrets, Substack calls, data loss), get one independent review of the finished diff before opening the PR; the author misses their own blind spots. Voice changes count only if the evals beat the baseline by more than the measured noise.
-13. Each feature ends in one small PR whose description lists the verification commands and their results. Ricardo merges every PR himself: agents open the PR, fix failing checks, and stop when it is green.
+13. Each feature ends in one small PR whose description lists the verification commands and their results. Agents open the PR, fix failing checks, and stop when it is green; `risk:high` PRs wait for Ricardo to merge and `risk:low` PRs merge themselves when green (see Merging by risk tier).
 14. Parallel agents use one git worktree each (outside `/tmp`), each with its own `.codegraph/` index, so they never share a working tree or an index.
 15. Delegating to subagents is optional: use it when reading or checking would flood the main context, not by default.
 
