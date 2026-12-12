@@ -1,0 +1,47 @@
+# Underdoc config with Gemini 3.7 Flash via Vertex AI (2026-12-12).
+# Conservative settings: low thinking, minimal retries, no OpenCode Go dependency.
+# Needs GOOGLE_GENAI_USE_VERTEXAI=true and GOOGLE_CLOUD_PROJECT=nova-brown in .env.
+context:
+  article_guideline_loader: "markdown"
+  article_guideline_uri: "article_guideline.md"
+  research_loader: "markdown"
+  research_uri: "research.md"
+  article_loader: "markdown"
+  article_renderer: "markdown"
+  article_uri: "article.md"
+  profiles_loader: "markdown"
+  profiles_uri: "inputs/profiles/underdoc"
+  character_profile: "ricardo_heredia.md"
+  examples_loader: "markdown"
+  examples_uri: "inputs/examples/underdoc"
+memory:
+  checkpointer: "in_memory"
+num_reviews: 3
+max_reviews_per_iteration: 3
+slop_gate:
+  enabled: true
+nodes:
+  generate_media_items:
+    # Gemini 3.7 Flash for Mermaid diagrams — cheap and fast.
+    model_id: "google_genai:gemini-3.7-flash"
+    model_config: {}
+    tools:
+      mermaid_diagram_generator:
+        model_id: "google_genai:gemini-3.7-flash"
+        config: {}
+  write_article:
+    # Gemini 3.7 Flash with low thinking — ~$0.15/M input tokens.
+    model_id: "google_genai:gemini-3.7-flash"
+    model_config: {}
+  review_article:
+    model_id: "google_genai:gemini-3.7-flash"
+    model_config: {}
+  edit_article:
+    model_id: "google_genai:gemini-3.7-flash"
+    model_config: {}
+  review_selected_text:
+    model_id: "google_genai:gemini-3.7-flash"
+    model_config: {}
+  edit_selected_text:
+    model_id: "google_genai:gemini-3.7-flash"
+    model_config: {}
