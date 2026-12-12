@@ -45,7 +45,7 @@ Today the server, the 42 voice resources, the approval prompt and the Substack d
 
 ## Architecture & System Design
 
-Underdoc is three agent systems and one shared source of truth for the voice.
+Underdoc is three agent systems and one shared source of truth for the voice. The diagram style, its spec format and the command that regenerates the architecture image are in [docs/diagrams.md](docs/diagrams.md).
 
 <div align="center">
 
