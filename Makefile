@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help install verify verify-quick test format-fix lint-fix format-check lint-check cert-check run inspect
+.PHONY: help install verify verify-quick test format-fix lint-fix format-check lint-check cert-check survival run inspect
 
 # The run targets need a local .env; help, test, lint and verify do not.
 RUN_TARGETS := run inspect
@@ -38,6 +38,9 @@ lint-check: ## Check lint without changing files
 
 cert-check: ## Strict Part 4 certification report
 	uv run python scripts/check_certification.py --strict
+
+survival: ## Section survival rate: make survival DRAFT=drafts/<slug>/snapshot_brown.md PUBLISHED=drafts/<slug>/published_rss.md
+	uv run python -m evals.section_survival $(DRAFT) $(PUBLISHED)
 
 run: ## Start the MCP server over stdio
 	uv run python -m src.server
