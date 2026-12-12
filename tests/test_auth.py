@@ -1,18 +1,21 @@
 """Tests for Descope authentication (s4-002)."""
 
+import sys
 from unittest.mock import AsyncMock, patch
 
 import pytest
-from fastmcp.server.auth.providers.descope import DescopeProvider
 from fastmcp.server.auth.providers.jwt import RSAKeyPair
 from starlette.testclient import TestClient
 
+from src import server
 from src.config.settings import Settings
-from src.server import create_mcp_server
+from src.server import OwnerOnlyDescopeProvider, create_mcp_server
 
 PROJECT_ID = "P3NOLdzc2L2cUR93vU4o73oLDEh2"
 DESCOPE_BASE_URL = "https://api.descope.com"
 PROJECT_ISSUER = f"{DESCOPE_BASE_URL}/v1/apps/{PROJECT_ID}"
+OWNER = "K-owner-subject"
+STRANGER = "U-signed-up-stranger"
 
 INITIALIZE = {
     "jsonrpc": "2.0",
@@ -32,34 +35,56 @@ def make_settings(**overrides):
         return Settings(_env_file=None, **overrides)
 
 
-def descope_settings():
-    return make_settings(descope_project_id=PROJECT_ID, SERVER_URL="https://example.com")
+def descope_settings(**overrides):
+    values = {
+        "DESCOPE_PROJECT_ID": PROJECT_ID,
+        "SERVER_URL": "https://example.com",
+        "DESCOPE_ALLOWED_SUBJECTS": f"{OWNER}, another-owner-key",
+    } | overrides
+    return make_settings(**values)
 
 
 class TestDescopeAuthWiring:
-    """The server creates a DescopeProvider only when credentials are present."""
+    """Descope is either fully configured, or absent; a partial config is an error."""
 
     def test_no_auth_without_descope_settings(self):
-        settings = make_settings()
-        with patch("src.server.settings", settings):
+        with patch("src.server.settings", make_settings()):
             mcp = create_mcp_server()
         assert mcp.auth is None
 
     def test_auth_with_descope_settings(self):
         with patch("src.server.settings", descope_settings()):
             mcp = create_mcp_server()
-        assert mcp.auth is not None
+        assert isinstance(mcp.auth, OwnerOnlyDescopeProvider)
+        assert mcp.auth.allowed_subjects == frozenset({OWNER, "another-owner-key"})
 
-    def test_no_auth_without_server_url(self):
-        settings = make_settings(descope_project_id=PROJECT_ID)
-        with patch("src.server.settings", settings):
-            mcp = create_mcp_server()
-        assert mcp.auth is None
+    @pytest.mark.parametrize(
+        ("overrides", "missing"),
+        [
+            ({"SERVER_URL": ""}, "SERVER_URL"),
+            ({"DESCOPE_PROJECT_ID": "  "}, "DESCOPE_PROJECT_ID"),
+            ({"DESCOPE_ALLOWED_SUBJECTS": " , "}, "DESCOPE_ALLOWED_SUBJECTS"),
+        ],
+    )
+    def test_partial_config_is_an_error(self, overrides, missing):
+        with (
+            patch("src.server.settings", descope_settings(**overrides)),
+            pytest.raises(RuntimeError, match=f"partially configured; missing {missing}"),
+        ):
+            create_mcp_server()
 
-    def test_refuses_to_start_on_cloud_run_without_descope(self):
+    def test_only_server_url_is_an_error(self):
+        with (
+            patch("src.server.settings", make_settings(SERVER_URL="https://example.com")),
+            pytest.raises(RuntimeError, match="partially configured"),
+        ):
+            create_mcp_server()
+
+    @pytest.mark.parametrize("project_id", [None, "", "   "])
+    def test_refuses_to_start_on_cloud_run_without_descope(self, project_id):
         """Cloud Run is public at the IAM layer, so missing Descope settings must fail closed."""
         with (
-            patch("src.server.settings", make_settings()),
+            patch("src.server.settings", make_settings(DESCOPE_PROJECT_ID=project_id)),
             patch.dict("os.environ", {"K_SERVICE": "underdoc-mcp-server"}),
             pytest.raises(RuntimeError, match="refusing to start unauthenticated"),
         ):
@@ -71,14 +96,47 @@ class TestDescopeAuthWiring:
             patch.dict("os.environ", {"K_SERVICE": "underdoc-mcp-server"}),
         ):
             mcp = create_mcp_server()
-        assert isinstance(mcp.auth, DescopeProvider)
+        assert isinstance(mcp.auth, OwnerOnlyDescopeProvider)
+
+
+class TestMainRefusesExposedHttpWithoutAuth:
+    """The image binds 0.0.0.0; outside Cloud Run it must not serve tools without auth either."""
+
+    class FakeMCP:
+        auth = None
+
+        def __init__(self):
+            self.calls = []
+
+        def run(self, **kwargs):
+            self.calls.append(kwargs)
+
+    def run_main(self, monkeypatch, host, config):
+        fake = self.FakeMCP()
+        monkeypatch.setattr(server, "create_mcp_server", lambda: fake)
+        monkeypatch.setattr(server, "settings", config)
+        monkeypatch.setattr(sys, "argv", ["src.server", "--transport", "http", "--host", host, "--port", "8080"])
+        server.main()
+        return fake
+
+    def test_refuses_public_host_without_auth(self, monkeypatch):
+        with pytest.raises(RuntimeError, match="Refusing to serve HTTP on 0.0.0.0"):
+            self.run_main(monkeypatch, "0.0.0.0", make_settings())
+
+    def test_allows_loopback_without_auth(self, monkeypatch):
+        fake = self.run_main(monkeypatch, "127.0.0.1", make_settings())
+        assert fake.calls == [{"transport": "http", "host": "127.0.0.1", "port": 8080}]
+
+    def test_explicit_opt_out_allows_public_host(self, monkeypatch):
+        fake = self.run_main(monkeypatch, "0.0.0.0", make_settings(UNDERDOC_ALLOW_UNAUTHENTICATED=True))
+        assert fake.calls == [{"transport": "http", "host": "0.0.0.0", "port": 8080}]
 
 
 class TestDescopeAuthHttp:
-    """Over HTTP, calls without a valid Descope token are rejected and valid ones accepted.
+    """Over HTTP, only valid Descope tokens from an allowed subject get through.
 
     Descope's JWKS is replaced by a local RSA key so no network call is made; the
-    verifier still checks signature, issuer, audience and expiry.
+    verifier still checks signature, issuer, audience, expiry and subject.
     """
 
     @pytest.fixture
@@ -89,7 +147,7 @@ class TestDescopeAuthHttp:
     def client(self, keys):
         with patch("src.server.settings", descope_settings()):
             mcp = create_mcp_server()
-        assert isinstance(mcp.auth, DescopeProvider)
+        assert isinstance(mcp.auth, OwnerOnlyDescopeProvider)
         verifier = mcp.auth.token_verifier
         with (
             patch.object(verifier, "_get_jwks_key", AsyncMock(return_value=keys.public_key)),
@@ -112,20 +170,33 @@ class TestDescopeAuthHttp:
         assert self.call(client, "not-a-jwt").status_code == 401
 
     def test_rejects_token_signed_by_another_key(self, client):
-        other = RSAKeyPair.generate()
-        token = other.create_token(issuer=PROJECT_ISSUER, audience=PROJECT_ID)
+        token = RSAKeyPair.generate().create_token(subject=OWNER, issuer=PROJECT_ISSUER, audience=PROJECT_ID)
         assert self.call(client, token).status_code == 401
 
     def test_rejects_token_for_another_project(self, client, keys):
-        token = keys.create_token(issuer=f"{DESCOPE_BASE_URL}/v1/apps/Pother", audience="Pother")
+        token = keys.create_token(subject=OWNER, issuer=f"{DESCOPE_BASE_URL}/v1/apps/Pother", audience="Pother")
         assert self.call(client, token).status_code == 401
 
     def test_rejects_expired_token(self, client, keys):
-        token = keys.create_token(issuer=PROJECT_ISSUER, audience=PROJECT_ID, expires_in_seconds=-60)
+        token = keys.create_token(subject=OWNER, issuer=PROJECT_ISSUER, audience=PROJECT_ID, expires_in_seconds=-60)
         assert self.call(client, token).status_code == 401
 
-    def test_accepts_valid_descope_token(self, client, keys):
-        token = keys.create_token(issuer=PROJECT_ISSUER, audience=PROJECT_ID)
+    def test_rejects_valid_token_from_subject_not_on_allowlist(self, client, keys):
+        """Anyone who signs up to the Descope project gets a valid token; it must not get in."""
+        token = keys.create_token(subject=STRANGER, issuer=PROJECT_ISSUER, audience=PROJECT_ID)
+        assert self.call(client, token).status_code == 401
+
+    def test_rejects_stranger_through_tenant_issuer(self, client, keys):
+        token = keys.create_token(subject=STRANGER, issuer=f"{PROJECT_ISSUER}/T-tenant", audience=PROJECT_ID)
+        assert self.call(client, token).status_code == 401
+
+    def test_accepts_owner_through_tenant_issuer(self, client, keys):
+        """fastmcp accepts every issuer form of the project (tenant, agentic); the allowlist still applies."""
+        token = keys.create_token(subject=OWNER, issuer=f"{PROJECT_ISSUER}/T-tenant", audience=PROJECT_ID)
+        assert self.call(client, token).status_code == 200
+
+    def test_accepts_valid_token_from_owner(self, client, keys):
+        token = keys.create_token(subject=OWNER, issuer=PROJECT_ISSUER, audience=PROJECT_ID)
         response = self.call(client, token)
         assert response.status_code == 200
         assert "serverInfo" in response.text

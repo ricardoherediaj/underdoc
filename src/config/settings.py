@@ -34,6 +34,16 @@ class Settings(BaseSettings):
     descope_project_id: str | None = Field(default=None, alias="DESCOPE_PROJECT_ID", description="Descope project ID for auth")
     descope_base_url: str = Field(default="https://api.descope.com", alias="DESCOPE_BASE_URL", description="Descope API base URL")
     server_base_url: str | None = Field(default=None, alias="SERVER_URL", description="Public URL for OAuth callbacks")
+    descope_allowed_subjects: str = Field(
+        default="",
+        alias="DESCOPE_ALLOWED_SUBJECTS",
+        description="Descope subjects (user or access key IDs) allowed to call the server, separated by commas, spaces or semicolons",
+    )
+    allow_unauthenticated: bool = Field(
+        default=False,
+        alias="UNDERDOC_ALLOW_UNAUTHENTICATED",
+        description="Allow HTTP on a non-loopback host without Descope (never on Cloud Run)",
+    )
 
 
 settings = Settings()

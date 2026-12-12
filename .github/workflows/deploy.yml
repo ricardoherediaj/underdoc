@@ -32,6 +32,10 @@ env:
   REGION: europe-west1
   SERVICE: underdoc-mcp-server
   IMAGE: europe-west1-docker.pkg.dev/nova-brown/underdoc/underdoc-mcp-server
+  # Descope (s4-002). The project ID is public. SERVER_URL is the canonical Cloud Run URL
+  # and the only one MCP clients should use: OAuth metadata advertises it as the resource.
+  DESCOPE_PROJECT_ID: P3NOLdzc2L2cUR93vU4o73oLDEh2
+  SERVER_URL: https://underdoc-mcp-server-213003370824.europe-west1.run.app
 
 jobs:
   deploy:
@@ -59,7 +63,11 @@ jobs:
           docker build --platform linux/amd64 -t "${IMAGE}:${GITHUB_SHA}" .
           docker push "${IMAGE}:${GITHUB_SHA}"
 
-      - name: 🚀 Deploy to Cloud Run
+      # Descope (s4-002) is the auth layer. The service only becomes public (allUsers) after
+      # the new revision is serving and has been shown to reject calls without a valid
+      # Descope token. Deploying never touches IAM, so a revision that fails to start
+      # leaves IAM as it was, and a pre-auth revision is never made public.
+      - name: 🚀 Deploy to Cloud Run (IAM unchanged)
         run: |
           gcloud run deploy "${SERVICE}" \
             --image "${IMAGE}:${GITHUB_SHA}" \
@@ -68,33 +76,49 @@ jobs:
             --port 8080 \
             --min-instances 0 \
             --max-instances 1 \
-            --set-env-vars UNDERDOC_HARNESS_PATH=/app/voice \
-            --set-env-vars DESCOPE_PROJECT_ID=P3NOLdzc2L2cUR93vU4o73oLDEh2 \
-            --set-env-vars SERVER_URL=https://underdoc-mcp-server-213003370824.europe-west1.run.app \
-            --allow-unauthenticated \
+            --set-env-vars "^@^UNDERDOC_HARNESS_PATH=/app/voice@DESCOPE_PROJECT_ID=${DESCOPE_PROJECT_ID}@SERVER_URL=${SERVER_URL}@DESCOPE_ALLOWED_SUBJECTS=${{ vars.DESCOPE_ALLOWED_SUBJECTS }}" \
             --quiet
 
-      # Descope (s4-002) is the auth layer: the service is public at the IAM layer so MCP
-      # clients can run the OAuth flow, and src/server.py refuses to start on Cloud Run
-      # without Descope settings. This check fails the deploy if a call without a token
-      # is not rejected.
-      - name: 🔒 Check unauthenticated MCP calls are rejected
+      - name: 🎫 Mint a Google ID token to reach the service while it is private
+        id: idtoken
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          workload_identity_provider: projects/213003370824/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider
+          service_account: github-actions-deployer@nova-brown.iam.gserviceaccount.com
+          token_format: id_token
+          id_token_audience: ${{ env.SERVER_URL }}
+          id_token_include_email: true
+
+      - name: 🔒 Check the new revision rejects calls without a valid Descope token
+        env:
+          GOOGLE_ID_TOKEN: ${{ steps.idtoken.outputs.id_token }}
         run: |
-          url="$(gcloud run services describe "${SERVICE}" \
+          # The Google ID token goes in X-Serverless-Authorization (IAM layer), so the app
+          # sees only what is in Authorization (Descope layer).
+          iam=(-H "X-Serverless-Authorization: Bearer ${GOOGLE_ID_TOKEN}")
+          scripts/check_descope_gate.sh "${SERVER_URL}" "${iam[@]}"
+
+      - name: 🌐 Make the service public (Descope is the gate)
+        run: |
+          gcloud run services add-iam-policy-binding "${SERVICE}" \
             --project "${PROJECT_ID}" \
             --region "${REGION}" \
-            --format='value(status.url)')"
-          status="$(curl -s -o /dev/null -w '%{http_code}' -X POST \
-            -H 'Content-Type: application/json' \
-            -H 'Accept: application/json, text/event-stream' \
-            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"deploy-check","version":"0"}}}' \
-            "${url}/mcp")"
-          echo "Unauthenticated POST ${url}/mcp -> ${status}"
-          case "${status}" in
-            401) echo "OK: Descope rejects unauthenticated calls." ;;
-            *)
-              echo "Expected 401 from an unauthenticated call, got ${status}." >&2
-              exit 1
-              ;;
-          esac
-          echo "Service URL: ${url}"
+            --member=allUsers \
+            --role=roles/run.invoker \
+            --quiet
+
+      - name: 🔒 Check public calls without a valid Descope token are rejected
+        run: scripts/check_descope_gate.sh "${SERVER_URL}"
+
+      # Fail safe: if anything above failed, the service must not stay public. This can
+      # make a previously public service private (an outage, not an exposure).
+      - name: 🧯 On failure, remove public access
+        if: failure()
+        run: |
+          gcloud run services remove-iam-policy-binding "${SERVICE}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --member=allUsers \
+            --role=roles/run.invoker \
+            --quiet || echo "No allUsers binding to remove."

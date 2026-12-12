@@ -1,14 +1,16 @@
 """Underdoc MCP server."""
 
 import os
+import re
 from argparse import ArgumentParser
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from fastmcp import FastMCP
+from fastmcp.server.auth import AccessToken
 from fastmcp.server.auth.providers.descope import DescopeProvider
 
-from .config.settings import settings
+from .config.settings import Settings, settings
 from .routers.prompts import register_mcp_prompts
 from .routers.resources import register_mcp_resources
 from .routers.tools import register_mcp_tools
@@ -49,19 +51,60 @@ def resolve_server_config(
     )
 
 
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+
+
+class OwnerOnlyDescopeProvider(DescopeProvider):
+    """Descope provider that also checks who the caller is.
+
+    DescopeProvider accepts any valid token minted by the project, so anyone able to
+    sign up would get in. This provider also requires the token subject to be on an
+    allowlist; any other valid token is treated as invalid (401).
+    """
+
+    def __init__(self, *, allowed_subjects: frozenset[str], **kwargs):
+        super().__init__(**kwargs)
+        self.allowed_subjects = allowed_subjects
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        access_token = await super().verify_token(token)
+        if access_token is None or access_token.subject not in self.allowed_subjects:
+            return None
+        return access_token
+
+
+def build_auth_provider(config: Settings) -> OwnerOnlyDescopeProvider | None:
+    """Build the Descope provider, or None when Descope is not configured at all.
+
+    A partial configuration is an error, never a silent fallback to no auth.
+    """
+    project_id = (config.descope_project_id or "").strip()
+    server_url = (config.server_base_url or "").strip()
+    subjects = frozenset(s for s in re.split(r"[\s,;]+", config.descope_allowed_subjects) if s)
+    if not (project_id or server_url or subjects):
+        return None
+    missing = [
+        name
+        for name, value in (("DESCOPE_PROJECT_ID", project_id), ("SERVER_URL", server_url), ("DESCOPE_ALLOWED_SUBJECTS", subjects))
+        if not value
+    ]
+    if missing:
+        raise RuntimeError(f"Descope auth is partially configured; missing {', '.join(missing)}.")
+    return OwnerOnlyDescopeProvider(
+        allowed_subjects=subjects,
+        project_id=project_id,
+        descope_base_url=config.descope_base_url.strip(),
+        base_url=server_url,
+    )
+
+
 def create_mcp_server() -> FastMCP:
     """Create and configure the MCP server instance."""
-    auth_provider = None
-    if settings.descope_project_id and settings.server_base_url:
-        auth_provider = DescopeProvider(
-            project_id=settings.descope_project_id,
-            descope_base_url=settings.descope_base_url,
-            base_url=settings.server_base_url,
-        )
-    elif os.environ.get("K_SERVICE"):
+    auth_provider = build_auth_provider(settings)
+    if auth_provider is None and os.environ.get("K_SERVICE"):
         # Cloud Run sets K_SERVICE. The service is public at the IAM layer and Descope
         # is its only auth, so refuse to start rather than serve without it.
-        raise RuntimeError("Running on Cloud Run without DESCOPE_PROJECT_ID and SERVER_URL; refusing to start unauthenticated.")
+        raise RuntimeError("Running on Cloud Run without Descope settings; refusing to start unauthenticated.")
 
     mcp = FastMCP(name=settings.server_name, version=settings.version, auth=auth_provider)
 
@@ -100,7 +143,14 @@ def main() -> None:
     if config.transport == "http":
         run_kwargs |= {"host": config.host, "port": config.port}
 
-    create_mcp_server().run(**run_kwargs)
+    mcp = create_mcp_server()
+    exposed = config.transport == "http" and config.host not in LOOPBACK_HOSTS
+    if exposed and getattr(mcp, "auth", None) is None and not settings.allow_unauthenticated:
+        raise RuntimeError(
+            f"Refusing to serve HTTP on {config.host} without Descope auth. "
+            "Set the Descope settings, bind to 127.0.0.1, or set UNDERDOC_ALLOW_UNAUTHENTICATED=true."
+        )
+    mcp.run(**run_kwargs)
 
 
 if __name__ == "__main__":
