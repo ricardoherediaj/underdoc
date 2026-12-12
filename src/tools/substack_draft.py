@@ -22,6 +22,7 @@ from ..utils.substack import (
     SubstackImageError,
 )
 from ..utils.substack_document import apply_uploads, parse_body, render_export_html
+from ..utils.substack_session import SubstackSession, resolve_session
 
 EXPORT_FILENAME = "substack-export.html"
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -35,6 +36,8 @@ class SubstackDraftResult(BaseModel):
     status "exported": the Substack API failed (error says why, never a secret), and a
     ready-to-paste HTML export was written to export_path; images_to_upload lists the
     local images to add by hand in the Substack editor.
+    session_source says which session cookie was used: "chrome" (local Chrome profile),
+    "env" (SUBSTACK_SESSION_TOKEN) or None (no session found).
     """
 
     status: Literal["draft_created", "exported"]
@@ -46,6 +49,7 @@ class SubstackDraftResult(BaseModel):
     error: str | None = None
     export_path: str | None = None
     images_to_upload: list[str] = []
+    session_source: Literal["chrome", "env"] | None = None
 
 
 def read_image(path: Path) -> tuple[bytes, str]:
@@ -166,11 +170,13 @@ def write_export(
     )
 
 
-def safe_reason(error: Exception) -> str:
-    """Why the Substack call failed, with the session cookie value removed."""
+def safe_reason(error: Exception, session: SubstackSession | None = None) -> str:
+    """Why the Substack call failed, with every known session cookie value removed."""
     message = str(error) if isinstance(error, SubstackError) else f"unexpected {type(error).__name__} from Substack: {error}"
-    token = settings.substack_session_token.get_secret_value() if settings.substack_session_token else ""
-    if token:
+    tokens = {settings.substack_session_token.get_secret_value() if settings.substack_session_token else ""}
+    if session is not None:
+        tokens.add(session.token)
+    for token in filter(None, tokens):
         message = message.replace(token, "[redacted]")
     return message
 
@@ -191,14 +197,20 @@ def create_substack_draft(
 ) -> SubstackDraftResult:
     """Create a Substack draft from a Markdown body, uploading every image it references first.
 
-    If any Substack call fails (missing or expired cookie, HTTP error, unexpected
+    The session cookie comes from the local Chrome profile when available, else from
+    SUBSTACK_SESSION_TOKEN (Secret Manager on Cloud Run). If there is no session or
+    any Substack call fails (missing or expired cookie, HTTP error, unexpected
     answer), the post still ships: the tool writes a ready-to-paste HTML export next
     to the article and returns status "exported" with the reason and the images to
     upload by hand. It never publishes, and there is no code path that could.
     """
     prepared = prepare_body(body, base_dir)
+    session = resolve_session()
+    source = session.source if session else None
     try:
-        client = SubstackHttpClient.from_settings()
-        return send_draft(client, prepared, title=title, subtitle=subtitle)
+        client = SubstackHttpClient.from_settings(session)
+        result = send_draft(client, prepared, title=title, subtitle=subtitle)
     except Exception as error:  # noqa: BLE001 - any Substack failure falls back to the export
-        return write_export(title=title, subtitle=subtitle, body=body, prepared=prepared, base_dir=base_dir, reason=safe_reason(error))
+        reason = safe_reason(error, session)
+        result = write_export(title=title, subtitle=subtitle, body=body, prepared=prepared, base_dir=base_dir, reason=reason)
+    return result.model_copy(update={"session_source": source})

@@ -172,7 +172,7 @@ def test_the_server_registers_the_draft_tool():
 def test_the_mcp_tool_reports_the_draft_id_and_url(monkeypatch, tmp_path):
     (tmp_path / "one.png").write_bytes(PNG)
     fake = FakeSubstackClient()
-    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls, session: fake))
 
     async def call():
         async with Client(server.create_mcp_server()) as client:
@@ -282,7 +282,7 @@ def test_a_network_error_writes_the_export(credentials, monkeypatch, images):
 
 def test_a_draft_failure_after_uploads_writes_the_export(monkeypatch, images):
     fake = FakeSubstackClient(draft_error=SubstackError("Substack /api/v1/drafts returned HTTP 503: down"))
-    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls, session: fake))
 
     result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
 
@@ -292,7 +292,7 @@ def test_a_draft_failure_after_uploads_writes_the_export(monkeypatch, images):
 
 def test_an_unexpected_client_exception_writes_the_export(monkeypatch, images):
     fake = FakeSubstackClient(upload_error=KeyError("contentType"))
-    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls, session: fake))
 
     result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
 
@@ -313,7 +313,7 @@ def test_missing_credentials_write_the_export_and_name_the_settings(monkeypatch,
 
 def test_the_cookie_value_never_reaches_the_result(credentials, monkeypatch, images):
     fake = FakeSubstackClient(upload_error=SubstackError(f"Substack echoed the cookie {TOKEN}"))
-    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls, session: fake))
 
     result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
 
@@ -325,7 +325,7 @@ def test_an_image_outside_the_article_folder_is_referenced_by_file_uri(monkeypat
     article = tmp_path / "article"
     article.mkdir()
     monkeypatch.setattr(
-        SubstackHttpClient, "from_settings", classmethod(lambda cls: FakeSubstackClient(upload_error=SubstackError("down")))
+        SubstackHttpClient, "from_settings", classmethod(lambda cls, session: FakeSubstackClient(upload_error=SubstackError("down")))
     )
 
     result = create_substack_draft(title="T", body=f"![x]({images / 'one.png'})\n", base_dir=str(article))
@@ -336,7 +336,7 @@ def test_an_image_outside_the_article_folder_is_referenced_by_file_uri(monkeypat
 
 
 def test_a_content_error_still_fails_loudly_without_an_export(monkeypatch, tmp_path):
-    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: FakeSubstackClient()))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls, session: FakeSubstackClient()))
 
     with pytest.raises(SubstackImageError, match="image not found"):
         create_substack_draft(title="T", body="![x](missing.png)\n", base_dir=str(tmp_path))
@@ -346,7 +346,7 @@ def test_a_content_error_still_fails_loudly_without_an_export(monkeypatch, tmp_p
 
 def test_the_success_path_creates_the_draft_and_writes_no_export(monkeypatch, images):
     fake = FakeSubstackClient()
-    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls, session: fake))
 
     result = create_substack_draft(title="T", subtitle="S", body=ARTICLE, base_dir=str(images))
 
@@ -360,7 +360,7 @@ def test_the_success_path_creates_the_draft_and_writes_no_export(monkeypatch, im
 
 def test_the_mcp_tool_reports_the_export(monkeypatch, images):
     fake = FakeSubstackClient(upload_error=SubstackAuthError("Substack rejected the session cookie (HTTP 401)"))
-    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls: fake))
+    monkeypatch.setattr(SubstackHttpClient, "from_settings", classmethod(lambda cls, session: fake))
 
     async def call():
         async with Client(server.create_mcp_server()) as client:
@@ -371,3 +371,81 @@ def test_the_mcp_tool_reports_the_export(monkeypatch, images):
     assert result.data.status == "exported"
     assert result.data.export_path == str((images / EXPORT_FILENAME).resolve())
     assert len(result.data.images_to_upload) == 2
+
+
+# Session source order: Chrome profile, then SUBSTACK_SESSION_TOKEN, then the export.
+
+CHROME_TOKEN = "s%3Afake-chrome-cookie-value"
+
+
+def answer_like_substack(monkeypatch, *, status_code=200):
+    """The real HTTP client talks to a fake Substack that records the Cookie header it received."""
+    cookies = []
+
+    def fake_post(url, *, json, headers, timeout):
+        cookies.append(headers["Cookie"])
+        request = httpx.Request("POST", url)
+        if status_code != 200:
+            return httpx.Response(status_code, text="unauthorized", request=request)
+        if url.endswith("/api/v1/image"):
+            return httpx.Response(200, json={"url": "https://substack-post-media.s3.amazonaws.com/1.png"}, request=request)
+        return httpx.Response(200, json={"id": 99}, request=request)
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    return cookies
+
+
+def chrome_has(monkeypatch, token):
+    monkeypatch.setattr("src.utils.substack_session.read_chrome_session", lambda publication_url: token)
+
+
+def test_the_chrome_cookie_signs_the_draft_when_found(credentials, monkeypatch, images):
+    chrome_has(monkeypatch, CHROME_TOKEN)
+    cookies = answer_like_substack(monkeypatch)
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert result.status == "draft_created"
+    assert result.session_source == "chrome"
+    assert cookies and all(f"substack.sid={CHROME_TOKEN};" in cookie for cookie in cookies)
+    assert CHROME_TOKEN not in result.model_dump_json()
+
+
+def test_without_a_chrome_cookie_the_env_token_signs_the_draft(credentials, monkeypatch, images):
+    chrome_has(monkeypatch, None)
+    cookies = answer_like_substack(monkeypatch)
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert result.status == "draft_created"
+    assert result.session_source == "env"
+    assert cookies and all(f"substack.sid={TOKEN};" in cookie for cookie in cookies)
+
+
+def test_no_chrome_cookie_and_no_env_token_write_the_export(credentials, monkeypatch, images):
+    chrome_has(monkeypatch, None)
+    monkeypatch.setattr(settings, "substack_session_token", None)
+    cookies = answer_like_substack(monkeypatch)
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert_exported(result, images)
+    assert result.session_source is None
+    assert "SUBSTACK_SESSION_TOKEN" in result.error
+    assert cookies == []
+
+
+def test_an_api_error_with_the_chrome_cookie_writes_the_export_without_leaking_it(credentials, monkeypatch, images):
+    chrome_has(monkeypatch, CHROME_TOKEN)
+
+    def fail(url, **kwargs):
+        raise httpx.ConnectError(f"refused {CHROME_TOKEN}")
+
+    monkeypatch.setattr(httpx, "post", fail)
+
+    result = create_substack_draft(title="T", body=ARTICLE, base_dir=str(images))
+
+    assert_exported(result, images)
+    assert result.session_source == "chrome"
+    assert CHROME_TOKEN not in result.model_dump_json()
+    assert "[redacted]" in result.error

@@ -2,6 +2,16 @@
 
 Substack has no official write API. `create_substack_draft` calls the unofficial web API (`POST {publication}/api/v1/image` and `POST {publication}/api/v1/drafts`) with a browser session cookie. The cookie expires, so this runbook covers getting it, storing it, noticing it expired and refreshing it. Background: [ADR 0002](../build-log/0002-substack-integration.md). Code: `src/utils/substack.py`.
 
+## Where the session comes from
+
+`create_substack_draft` looks for the session in this order and reports the one it used in `session_source`:
+
+1. `chrome` (local): the `substack.sid` cookie for the publication in your local Chrome profile, read with `browser_cookie3`. On macOS the first read asks for Keychain access to "Chrome Safe Storage"; allow it. Being logged in to Substack in Chrome is enough, nothing to copy. Set `SUBSTACK_CHROME_COOKIE=false` to skip this step.
+2. `env`: `SUBSTACK_SESSION_TOKEN` from the env file, or on Cloud Run from the Secret Manager secret `substack-session-cookie` (see "Where it lives").
+3. No session, or any Substack call fails: the paste-ready export (see "If the API fails"), with `session_source` naming the session that was tried, or `null`.
+
+The cookie value is never logged, printed or returned, whichever source it came from.
+
 When the cookie is missing or expired the post still ships: the tool writes a ready-to-paste export instead of a draft (see "If the API fails" below).
 
 ## The settings
@@ -11,7 +21,8 @@ Read by `src/config/settings.py` from the env file:
 | Setting | What it is |
 | --- | --- |
 | `SUBSTACK_PUBLICATION_URL` | The publication URL, for example `https://yourname.substack.com`. Requests go to this host. |
-| `SUBSTACK_SESSION_TOKEN` | The value of the `substack.sid` cookie. Secret. |
+| `SUBSTACK_SESSION_TOKEN` | The value of the `substack.sid` cookie. Secret. Used when Chrome has no cookie (always on Cloud Run). |
+| `SUBSTACK_CHROME_COOKIE` | `true` by default. `false` skips the local Chrome profile. |
 | `SUBSTACK_USER_ID` | Your numeric Substack user id, used as the draft byline. Must be digits only. |
 
 The client sends the token as both `substack.sid` and `connect.sid` in the `Cookie` header, so you only copy one value.
@@ -38,11 +49,13 @@ Never paste the cookie into an issue, a PR, a commit, a chat log or a test. Anyo
 
 - `Substack rejected the session cookie on /api/v1/image (HTTP 401): refresh SUBSTACK_SESSION_TOKEN` (or HTTP 403): the cookie expired or was revoked (for example after logging out everywhere).
 - `Substack /api/v1/image returned invalid JSON: ...`: usually a redirect or an HTML login page instead of an API answer, which also means the cookie is no longer valid. The client does not follow redirects.
-- `Substack credentials are not set: add ...`: a setting is missing from the env file or the secret is not mounted.
+- `Substack credentials are not set: add ...`: a setting is missing from the env file or the secret is not mounted, and Chrome had no `substack.sid` cookie either.
 
 A different HTTP error (5xx) or a message about an unexpected payload points at Substack itself or a changed endpoint, not the cookie. Refreshing will not help; use the export and check ADR 0002 against the current editor requests.
 
 ## Refresh it
+
+Local with Chrome: log in to Substack again in Chrome and rerun the tool; it reads the fresh cookie. The steps below are for the env token.
 
 1. Get a new `substack.sid` value (steps above). Logging out and back in gives a fresh one.
 2. Local: replace `SUBSTACK_SESSION_TOKEN` in `.env` and restart the MCP server (settings are read at startup).
