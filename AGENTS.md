@@ -25,6 +25,7 @@ Each rule says when it applies and why.
 13. Each feature ends in one small PR whose description lists the verification commands and their results. `risk:low` PRs merge themselves when green; `risk:high` PRs are merged by the Underdoc Writer bot (or Ricardo) once all checks are green and the finished diff has had one review (see Merging by risk tier). Agents opening a PR fix failing checks, stop when it is green, and do not merge their own PR.
 14. Parallel agents use one git worktree each (outside `/tmp`), each with its own `.codegraph/` index, so they never share a working tree or an index.
 15. Delegating to subagents is optional: use it when reading or checking would flood the main context, not by default.
+16. Feature PRs do not edit `progress.md`; it is updated once per session in a docs PR. Parallel PRs that each edit it conflict with one another.
 
 ## Blockers in unattended runs
 
@@ -39,7 +40,7 @@ When you cannot continue without a person (a login, a decision, a manual run), s
 
 ## Merging by risk tier
 
-After the 6 CI checks pass, the `Risk tier` job labels each same-repo PR from the paths it changes ([scripts/risk_tier.py](scripts/risk_tier.py)). `risk:low` (docs, Markdown except `AGENTS.md` and `CLAUDE.md`, images, `feature_list.json`) merges itself (squash); `risk:high` (code, packages, voice, scripts, tests, CI, deploy, Substack, agent rules, anything unlisted) waits for Ricardo to merge. Reason: agents open PRs faster than Ricardo reviews them, and a docs change does not need the review a code or deploy change does.
+After the 6 CI checks pass, the `Risk tier` job labels each same-repo PR from the paths it changes ([scripts/risk_tier.py](scripts/risk_tier.py)). `risk:low` (docs, Markdown except `AGENTS.md` and `CLAUDE.md`, images, `feature_list.json`) merges itself (squash); `risk:high` (code, packages, voice, scripts, tests, CI, deploy, Substack, agent rules, anything unlisted) is merged by the Underdoc Writer bot (or Ricardo) once all checks are green and the finished diff has had one review. Agents stop at green and never merge their own PR. Reason: agents open PRs faster than Ricardo reviews them, and a docs change does not need the review a code or deploy change does.
 
 ## Where things are
 
