@@ -37,6 +37,10 @@ When you cannot continue without a person (a login, a decision, a manual run), s
 - No feature is `passing` without evidence.
 - Unfinished work and blockers are recorded, so the next session can continue without asking.
 
+## Merging by risk tier
+
+After the 6 CI checks pass, the `Risk tier` job labels each same-repo PR from the paths it changes ([scripts/risk_tier.py](scripts/risk_tier.py)). `risk:low` (docs, Markdown except `AGENTS.md` and `CLAUDE.md`, images, `feature_list.json`) merges itself (squash); `risk:high` (code, packages, voice, scripts, tests, CI, deploy, Substack, agent rules, anything unlisted) waits for Ricardo to merge. Reason: agents open PRs faster than Ricardo reviews them, and a docs change does not need the review a code or deploy change does.
+
 ## Where things are
 
 - Plan: [docs/product/capstone-plan.md](docs/product/capstone-plan.md)
