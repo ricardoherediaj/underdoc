@@ -6,7 +6,7 @@ from risk_tier import classify, classify_path
     "paths",
     [
         ["README.md", "docs/assets/underdoc-architecture.png", "docs/assets/underdoc-architecture.svg"],
-        ["AGENTS.md", "progress.md", "feature_list.json"],
+        ["progress.md", "feature_list.json"],
         ["docs/harness.md", "docs/assets/underdoc.css", "specs/underdoc-architecture.json"],
     ],
 )
@@ -49,3 +49,9 @@ def test_unknown_paths_and_empty_prs_are_high():
 def test_rows_name_the_matched_pattern():
     _, rows = classify(["README.md", "src/server.py"])
     assert rows == [("README.md", "low", "**/*.md"), ("src/server.py", "high", "src/**")]
+
+
+@pytest.mark.parametrize("path", ["AGENTS.md", "CLAUDE.md", "docs/AGENTS.md"])
+def test_agent_rule_files_are_high(path):
+    assert classify_path(path)[0] == "high"
+    assert classify([path, "README.md"])[0] == "high"

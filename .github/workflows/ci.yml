@@ -191,3 +191,9 @@ jobs:
           printf '\nAuto-merge failed: %s\n\n%s\n' "$out" "$fix" >> "$GITHUB_STEP_SUMMARY"
           echo "::error::$fix"
           exit 1
+
+      # A PR first classified low may have auto-merge armed; a later push that adds code must disarm it.
+      # Fails quietly when auto-merge was not enabled.
+      - name: ✋ Disable auto-merge (risk:high)
+        if: steps.classify.outputs.tier != 'low'
+        run: gh pr merge "$PR" --repo "$REPO" --disable-auto || true
