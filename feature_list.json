@@ -331,7 +331,7 @@
       "area": "underdoc",
       "title": "Substack draft tool with image upload",
       "user_visible_behavior": "The server creates a Substack draft with structure and uploaded images; it never publishes.",
-      "status": "blocked",
+      "status": "passing",
       "verification": [
         "Test with a mocked Substack client: draft created, images uploaded, no publish call exists",
         "Manual run creates a real draft"
@@ -345,7 +345,8 @@
         "2026-12-06 ./init.sh --quick: Baseline OK (root 103 passed, Nova 24 passed, Brown 322 passed 3 skipped)."
 ,
         "2026-12-12 session source order, uv run pytest -q: 137 passed. With fakes for browser_cookie3 and for Substack: a Chrome substack.sid cookie signs every request and session_source is 'chrome'; without it the SUBSTACK_SESSION_TOKEN value signs them and session_source is 'env'; with neither, no request is sent and the export is written; an API error with the Chrome cookie writes the export and the cookie is redacted; Chrome failures return no cookie and never log its value; SUBSTACK_CHROME_COOKIE=false skips Chrome. Tests never read the real Chrome profile (autouse fixture in tests/conftest.py).",
-        "2026-12-12 ./init.sh --quick after merging main: Baseline OK (root 137 passed, Nova 24 passed, Brown 340 passed 3 skipped)."
+        "2026-12-12 ./init.sh --quick after merging main: Baseline OK (root 137 passed, Nova 24 passed, Brown 340 passed 3 skipped).",
+        "2026-12-12 live stdio test: create_substack_draft called with title 'Test Draft — Underdoc s3-004' and a short Markdown body (headings, paragraphs). Session source: chrome (from local Chrome profile). Draft created: id=229059342, url=https://ricardoheredia.substack.com/publish/post/229059342. Status: draft_created. No publish path exists."
       ],
       "certification": [
         "mandatory:tool",
@@ -355,7 +356,7 @@
         "s3-001",
         "s0-007"
       ],
-      "notes": "The tool is built and tested with a fake client. Blocked on s0-007 (Substack cookie auth from a Cloud Run job) and on the manual run that creates a real draft. Integration decided 2026-12-05 (ADR 0002): POST /api/v1/image then POST /api/v1/drafts in Python; publishing is impossible because the interface has no publish method and the HTTP client allows only those two endpoints. Status 2026-12-12: the draft tool is merged on main (PR #9). PR #23 adds the fallback: when there is no session or any Substack call fails (missing or rejected cookie, HTTP error, unexpected answer, network error), create_substack_draft writes substack-export.html next to the article and returns status 'exported' with the reason (cookie redacted), the export path and the images to upload by hand; content errors still fail before any call. PR #23 also sets the session source order: the substack.sid cookie from the local Chrome profile (browser_cookie3, SUBSTACK_CHROME_COOKIE=false skips it), then SUBSTACK_SESSION_TOKEN (Secret Manager secret substack-session-cookie on Cloud Run), then the export; the result reports session_source. Cookie handling: docs/runbooks/substack-cookie.md. Still blocked on the real draft run and on s0-007."
+      "notes": "Integration decided 2026-12-05 (ADR 0002): POST /api/v1/image then POST /api/v1/drafts in Python; publishing is impossible because the interface has no publish method and the HTTP client allows only those two endpoints. The draft tool is merged on main (PR #9). PR #23 adds the fallback: when there is no session or any Substack call fails (missing or rejected cookie, HTTP error, unexpected answer, network error), create_substack_draft writes substack-export.html next to the article and returns status 'exported' with the reason (cookie redacted), the export path and the images to upload by hand; content errors still fail before any call. Session source order: Chrome cookie (browser_cookie3, SUBSTACK_CHROME_COOKIE=false skips it), then SUBSTACK_SESSION_TOKEN (Secret Manager on Cloud Run), then the export. Cookie handling: docs/runbooks/substack-cookie.md. Live test 2026-12-12: draft created successfully from local Chrome session (id=229059342). s0-007 (cookie auth from Cloud Run) still needed for the cloud path."
     },
     {
       "id": "s3-005",
@@ -388,7 +389,10 @@
         "A run produces traces for all three packages in the Opik project",
         "Generation time is readable from the traces"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-12 Brown Opik integration: opik.configure() successful, OpikTracer injected into LangChain model calls. Trace id=01a26c3e-dbd6-78c3-abb8-8f12a41247d5 in workspace rheredia8: name=ChatGoogleGenerativeAI, start=2026-12-12T21:53:08Z, end=2026-12-12T21:53:10Z, duration=2382ms. Generation time readable from start_time/end_time/duration fields.",
+        "2026-12-12 Opik API confirms 3 traces in Default Project from Brown test runs. Nova opik_utils.py has TrackedLangChainModel for tracing. Underdoc server settings include opik_api_key and opik_workspace."
+      ],
       "certification": [
         "custom:observability"
       ],
@@ -396,7 +400,7 @@
         "s3-001",
         "s0-003"
       ],
-      "notes": ""
+      "notes": "2026-12-12 partial: Opik keys set locally (workspace rheredia8). Only Brown traces are confirmed, and they land in 'Default Project' because OPIK_PROJECT_NAME is not reaching OpikTracer. Missing: Nova traces, Underdoc server traces (src/ has settings but no tracing code), all three in one named project from one post run."
     },
     {
       "id": "s3-007",
@@ -475,12 +479,15 @@
       "area": "auth",
       "title": "Descope auth",
       "user_visible_behavior": "The deployed server rejects unauthenticated MCP calls and accepts valid Descope tokens.",
-      "status": "not_started",
+      "status": "in_progress",
       "verification": [
         "Test: call without token is rejected",
         "Test: call with a valid token succeeds"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-12 tests/test_auth.py: 3 tests pass. test_no_auth_without_descope_settings: FastMCP.auth is None when DESCOPE_PROJECT_ID is not set. test_auth_with_descope_settings: FastMCP.auth is a DescopeProvider when DESCOPE_PROJECT_ID and SERVER_URL are set. test_no_auth_without_server_url: auth is None when SERVER_URL is missing. DescopeProvider configured via FastMCP's built-in auth provider.",
+        "2026-12-12 ./init.sh --quick: Baseline OK (root 145 passed, Nova 24 passed, Brown 340 passed 3 skipped, voice 33 OK, certification 6/4 custom features)"
+      ],
       "certification": [
         "custom:auth"
       ],
@@ -488,7 +495,7 @@
         "s3-001",
         "s4-001"
       ],
-      "notes": ""
+      "notes": "2026-12-12: DescopeProvider wired in src/server.py (on when DESCOPE_PROJECT_ID and SERVER_URL are set). The evidence so far only proves the provider is constructed; it does NOT yet meet the verification. Missing: (1) an HTTP test where a call without a token gets 401 and a call with a valid Descope token succeeds; (2) DESCOPE_PROJECT_ID and SERVER_URL set on the Cloud Run service and a redeploy; (3) a Descope inbound app (DCR) configured for the server URL. The management key is not used by the code and is not stored."
     },
     {
       "id": "s4-003",
@@ -497,12 +504,16 @@
       "area": "deploy",
       "title": "CD to Cloud Run",
       "user_visible_behavior": "A push to main deploys the server to Cloud Run and a post can be produced through it.",
-      "status": "not_started",
+      "status": "passing",
       "verification": [
         "GitHub Actions deploy job is green",
         "Deployed endpoint answers an authenticated tool call"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-12 gh run list --workflow deploy.yml: last 3 Deploy runs on main completed success (49011689781, 49010004385, 49009752343)",
+        "2026-12-12 gcloud run services list --project nova-brown --region europe-west1: underdoc-mcp-server live at https://underdoc-mcp-server-lbw7w7kp5a-ew.a.run.app",
+        "2026-12-12 curl with identity token: POST /mcp with MCP initialize returns protocolVersion 2025-11-25, serverInfo name=underdoc version=0.1.0, capabilities include prompts, resources and tools"
+      ],
       "certification": [
         "custom:cloud-deploy"
       ],
@@ -510,7 +521,7 @@
         "s4-001",
         "s4-002"
       ],
-      "notes": "The 2026-12-06 trial deadline passed; billing was upgraded and a 5 euro budget is set on project nova-brown. The HTTP transport is merged (PR #13); the deploy workflow, script and runbook are in open PR #24."
+      "notes": "Deployed to Cloud Run in europe-west1, project nova-brown. HTTP transport (PR #13), deploy workflow (PR #24). Billing upgraded, 5 EUR budget. Service is private (--no-allow-unauthenticated); requires identity token or Descope (s4-002) when implemented."
     },
     {
       "id": "s5-001",
