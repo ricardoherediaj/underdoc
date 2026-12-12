@@ -56,6 +56,23 @@ class TestDescopeAuthWiring:
             mcp = create_mcp_server()
         assert mcp.auth is None
 
+    def test_refuses_to_start_on_cloud_run_without_descope(self):
+        """Cloud Run is public at the IAM layer, so missing Descope settings must fail closed."""
+        with (
+            patch("src.server.settings", make_settings()),
+            patch.dict("os.environ", {"K_SERVICE": "underdoc-mcp-server"}),
+            pytest.raises(RuntimeError, match="refusing to start unauthenticated"),
+        ):
+            create_mcp_server()
+
+    def test_starts_on_cloud_run_with_descope(self):
+        with (
+            patch("src.server.settings", descope_settings()),
+            patch.dict("os.environ", {"K_SERVICE": "underdoc-mcp-server"}),
+        ):
+            mcp = create_mcp_server()
+        assert isinstance(mcp.auth, DescopeProvider)
+
 
 class TestDescopeAuthHttp:
     """Over HTTP, calls without a valid Descope token are rejected and valid ones accepted.

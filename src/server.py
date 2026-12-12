@@ -58,6 +58,10 @@ def create_mcp_server() -> FastMCP:
             descope_base_url=settings.descope_base_url,
             base_url=settings.server_base_url,
         )
+    elif os.environ.get("K_SERVICE"):
+        # Cloud Run sets K_SERVICE. The service is public at the IAM layer and Descope
+        # is its only auth, so refuse to start rather than serve without it.
+        raise RuntimeError("Running on Cloud Run without DESCOPE_PROJECT_ID and SERVER_URL; refusing to start unauthenticated.")
 
     mcp = FastMCP(name=settings.server_name, version=settings.version, auth=auth_provider)
 

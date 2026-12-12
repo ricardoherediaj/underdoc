@@ -69,21 +69,31 @@ jobs:
             --min-instances 0 \
             --max-instances 1 \
             --set-env-vars UNDERDOC_HARNESS_PATH=/app/voice \
-            --no-allow-unauthenticated \
+            --set-env-vars DESCOPE_PROJECT_ID=P3NOLdzc2L2cUR93vU4o73oLDEh2 \
+            --set-env-vars SERVER_URL=https://underdoc-mcp-server-213003370824.europe-west1.run.app \
+            --allow-unauthenticated \
             --quiet
 
-      - name: 🔒 Check the service is still private
+      # Descope (s4-002) is the auth layer: the service is public at the IAM layer so MCP
+      # clients can run the OAuth flow, and src/server.py refuses to start on Cloud Run
+      # without Descope settings. This check fails the deploy if a call without a token
+      # is not rejected.
+      - name: 🔒 Check unauthenticated MCP calls are rejected
         run: |
           url="$(gcloud run services describe "${SERVICE}" \
             --project "${PROJECT_ID}" \
             --region "${REGION}" \
             --format='value(status.url)')"
-          status="$(curl -s -o /dev/null -w '%{http_code}' "${url}/mcp")"
-          echo "Unauthenticated GET ${url}/mcp -> ${status}"
+          status="$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+            -H 'Content-Type: application/json' \
+            -H 'Accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"deploy-check","version":"0"}}}' \
+            "${url}/mcp")"
+          echo "Unauthenticated POST ${url}/mcp -> ${status}"
           case "${status}" in
-            401|403) echo "OK: the service rejects unauthenticated calls." ;;
+            401) echo "OK: Descope rejects unauthenticated calls." ;;
             *)
-              echo "Expected 401 or 403 from an unauthenticated call, got ${status}." >&2
+              echo "Expected 401 from an unauthenticated call, got ${status}." >&2
               exit 1
               ;;
           esac
