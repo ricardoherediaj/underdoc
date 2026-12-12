@@ -1,6 +1,6 @@
 {
   "project": "underdoc",
-  "last_updated": "2026-10-24",
+  "last_updated": "2026-12-12",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -170,7 +170,7 @@
       "evidence": [],
       "certification": [],
       "depends_on": [],
-      "notes": "Resolves assumption A3 (partial). Pin the substack-mcp version. Publishing stays disabled. Use the Netpass GCP trial account."
+      "notes": "Resolves assumption A3 (partial). substack-mcp was rejected (ADR 0002); reuse the Python Substack client from s3-004. Publishing stays disabled. Runs in GCP project nova-brown (billing upgraded after the trial)."
     },
     {
       "id": "s0-008",
@@ -298,7 +298,7 @@
       "area": "underdoc",
       "title": "HITL prompt approving angle and structure as a diff",
       "user_visible_behavior": "An MCP prompt chains tools and pauses for Ricardo to approve the angle and structure as a diff before writing.",
-      "status": "in_progress",
+      "status": "blocked",
       "verification": [
         "Prompt test: the chain does not call the writer until an approval input is given",
         "Rejected approval returns to the angle step",
@@ -322,7 +322,7 @@
       "depends_on": [
         "s3-001"
       ],
-      "notes": "Patterns: sequential pipeline, evaluator-optimizer, conditional routing by bucket. CAG counts here, not in s3-002: the prompt must load the voice resources (voice://skill/..., chosen voice://corpus/... examples) into context. Decision 2026-11-02: approval is enforced by the server through MCP elicitation (spec 2025-06-18, ctx.elicit in FastMCP); accept writes, decline with feedback returns to the angle step, a client without elicitation fails closed. The course prompts rely on the client LLM to ask; an approve tool could be called by the LLM itself. Finding 2026-12-05: FastMCP 4.1 negotiates MCP 2026-07-28 when the client supports it, and there ctx.elicit raises (server-initiated requests were removed; the era uses InputRequiredResult, SEP-2322). Resolved the same day with FastMCP 4.1.3 (no upgrade): on 2026-07-28 the tool returns an InputRequiredResult and reads ctx.input_responses on the retry; the handshake era keeps ctx.elicit. Claude Code 2.1.317 negotiates 2026-07-28."
+      "notes": "Patterns: sequential pipeline, evaluator-optimizer, conditional routing by bucket. CAG counts here, not in s3-002: the prompt must load the voice resources (voice://skill/..., chosen voice://corpus/... examples) into context. Decision 2026-11-02: approval is enforced by the server through MCP elicitation (spec 2025-06-18, ctx.elicit in FastMCP); accept writes, decline with feedback returns to the angle step, a client without elicitation fails closed. The course prompts rely on the client LLM to ask; an approve tool could be called by the LLM itself. Finding 2026-12-05: FastMCP 4.1 negotiates MCP 2026-07-28 when the client supports it, and there ctx.elicit raises (server-initiated requests were removed; the era uses InputRequiredResult, SEP-2322). Resolved the same day with FastMCP 4.1.3 (no upgrade): on 2026-07-28 the tool returns an InputRequiredResult and reads ctx.input_responses on the retry; the handshake era keeps ctx.elicit. Claude Code 2.1.317 negotiates 2026-07-28. Status 2026-12-12: the code is merged on main (PRs #10, #11, #17). Blocked on a manual step only Ricardo can do: an interactive Claude Code session where he declines the angle once, sees the revision as a diff, then accepts. Record that run in evidence before setting passing."
     },
     {
       "id": "s3-004",
@@ -343,6 +343,9 @@
         "2026-12-05 integration decision recorded in docs/build-log/0002-substack-integration.md: implement the two Substack calls in Python; substack-mcp is a Node.js server that exposes publish_draft, so it was rejected.",
         "2026-12-06 fallback export, uv run pytest -q: 103 passed. With the real HTTP client on canned answers (HTTP 401, HTTP 502, 200 without an image url, 200 with non-JSON, connection error) and with the fake client (missing credentials, draft HTTP 503 after uploads, unexpected KeyError), create_substack_draft returns status 'exported', writes substack-export.html with local image references and lists the images to upload; the cookie value never appears in the result or the export. The success path still returns status 'draft_created' and writes no export; the no-publish tests also cover substack_document.",
         "2026-12-06 ./init.sh --quick: Baseline OK (root 103 passed, Nova 24 passed, Brown 322 passed 3 skipped)."
+,
+        "2026-12-12 session source order, uv run pytest -q: 137 passed. With fakes for browser_cookie3 and for Substack: a Chrome substack.sid cookie signs every request and session_source is 'chrome'; without it the SUBSTACK_SESSION_TOKEN value signs them and session_source is 'env'; with neither, no request is sent and the export is written; an API error with the Chrome cookie writes the export and the cookie is redacted; Chrome failures return no cookie and never log its value; SUBSTACK_CHROME_COOKIE=false skips Chrome. Tests never read the real Chrome profile (autouse fixture in tests/conftest.py).",
+        "2026-12-12 ./init.sh --quick after merging main: Baseline OK (root 137 passed, Nova 24 passed, Brown 340 passed 3 skipped)."
       ],
       "certification": [
         "mandatory:tool",
@@ -352,7 +355,7 @@
         "s3-001",
         "s0-007"
       ],
-      "notes": "The tool is built and tested with a fake client. Blocked on s0-007 (Substack cookie auth from a Cloud Run job) and on the manual run that creates a real draft. Integration decided 2026-12-05 (ADR 0002): POST /api/v1/image then POST /api/v1/drafts in Python; publishing is impossible because the interface has no publish method and the HTTP client allows only those two endpoints. 2026-12-06 fallback export: when any Substack call fails (missing or rejected cookie, HTTP error, unexpected answer, network error), create_substack_draft writes substack-export.html next to the article and returns status 'exported' with the reason (cookie redacted), the export path and the images to upload by hand; content errors still fail before any call. Cookie handling: docs/runbooks/substack-cookie.md. Still blocked: the real draft run and s0-007 (cloud cookie check, another lane)."
+      "notes": "The tool is built and tested with a fake client. Blocked on s0-007 (Substack cookie auth from a Cloud Run job) and on the manual run that creates a real draft. Integration decided 2026-12-05 (ADR 0002): POST /api/v1/image then POST /api/v1/drafts in Python; publishing is impossible because the interface has no publish method and the HTTP client allows only those two endpoints. Status 2026-12-12: the draft tool is merged on main (PR #9). PR #23 adds the fallback: when there is no session or any Substack call fails (missing or rejected cookie, HTTP error, unexpected answer, network error), create_substack_draft writes substack-export.html next to the article and returns status 'exported' with the reason (cookie redacted), the export path and the images to upload by hand; content errors still fail before any call. PR #23 also sets the session source order: the substack.sid cookie from the local Chrome profile (browser_cookie3, SUBSTACK_CHROME_COOKIE=false skips it), then SUBSTACK_SESSION_TOKEN (Secret Manager secret substack-session-cookie on Cloud Run), then the export; the result reports session_source. Cookie handling: docs/runbooks/substack-cookie.md. Still blocked on the real draft run and on s0-007."
     },
     {
       "id": "s3-005",
@@ -492,7 +495,7 @@
       "priority": 21,
       "phase": "S4",
       "area": "deploy",
-      "title": "CD to Cloud Run before 2026-12-06",
+      "title": "CD to Cloud Run",
       "user_visible_behavior": "A push to main deploys the server to Cloud Run and a post can be produced through it.",
       "status": "not_started",
       "verification": [
@@ -507,7 +510,7 @@
         "s4-001",
         "s4-002"
       ],
-      "notes": "Hard deadline: GCP trial credits (Netpass account) end 2026-12-06."
+      "notes": "The 2026-12-06 trial deadline passed; billing was upgraded and a 5 euro budget is set on project nova-brown. The HTTP transport is merged (PR #13); the deploy workflow, script and runbook are in open PR #24."
     },
     {
       "id": "s5-001",

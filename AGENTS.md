@@ -4,53 +4,58 @@ Underdoc turns an approved post idea into a Substack draft in Ricardo's voice th
 
 ## Start of session
 
-1. `pwd` (confirm you are in the repo root or a worktree of it).
-2. Read `progress.md` (current state and next step).
-3. Read `feature_list.json` (what is done, what is in progress).
-4. `git log --oneline -5`.
-5. Run `./init.sh` (use `./init.sh --quick` to skip `uv sync`).
-6. If the baseline fails, fix it first. Do not start new work on a red baseline.
+Read `progress.md` (current state, blocker, next action) and `feature_list.json` (what is passing and why), then run `./init.sh --quick` (plain `./init.sh` also runs `uv sync`). If the baseline fails, fix it before new work, so a new failure is never mixed with an old one.
 
-## Hard rules
+## Rules
 
-1. One feature `in_progress` per branch or worktree. Finish or mark `blocked` before starting another.
-2. A feature becomes `passing` only when its verification ran and the evidence (command and observed result) is recorded in `feature_list.json`. `scripts/check_feature_list.py` enforces this.
-3. Never remove, weaken or skip a test or a verification step to make work look done.
-4. Extend Nova and Brown, never rewrite their workflows (new tools, new guideline sources, replaced inputs only).
-5. Voice rules live only in `voice/`. Brown and the judges read them; never copy rules elsewhere.
-6. No secrets in the repo. `.env` stays local; `.env.sample` holds fake values only.
-7. Substack tools create drafts only. Publishing tools stay disabled.
-8. Claude Code session transcripts are never an input and never committed.
-9. Conventional commits. No AI attribution or Co-Authored-By lines, even if a tool default adds them.
-10. The repo is the system of record. Engram memory keeps the why and pointers to repo files; when they disagree, the repo wins.
-11. Large or ambiguous features go through SDD with the file-based (openspec) artifact store, linked to a feature id. Small features are implemented directly.
-12. The author does not grade their own work: risky diffs get a separate reviewer agent; voice changes count only if the evals beat the baseline by more than the measured noise.
-13. Every feature ends in a small PR whose description lists the verification commands and their results.
-14. Parallel agents use one git worktree each, under `~/Documents/underdoc-worktrees/<name>`, each with its own `.codegraph/` index.
-15. Before ending a session: update `progress.md` and `feature_list.json`, record blockers, leave `./init.sh` passing.
+Each rule says when it applies and why.
+
+1. One feature `in_progress` per branch or worktree, so state in `feature_list.json` stays unambiguous. Mark the others `blocked` or `not_started`.
+2. A feature is `passing` only with its verification commands and observed results in `evidence`; `scripts/check_feature_list.py` enforces it. A claim without a result cannot be checked by the next session.
+3. Do not remove, weaken or skip a test or verification step to get green; it hides the failure instead of fixing it.
+4. Extend Nova and Brown (new tools, new guideline sources, replaced inputs); do not rewrite their workflows. They are course code imported with git subtree; keeping their workflows intact keeps them comparable with the course.
+5. Voice rules live only in `voice/`; Brown and the judges read them from there. A copy elsewhere drifts.
+6. No secrets in the repo: it is public. `.env` stays local; `.env.sample` holds fake values only.
+7. Substack tools create drafts only and publishing stays disabled. Ricardo publishes by hand.
+8. Claude Code session transcripts are never an input and never committed: they hold private context.
+9. Conventional commits, with no AI attribution or Co-Authored-By lines even if a tool adds them by default. This is Ricardo's standing rule for his repos.
+10. The repo is the system of record. Engram keeps the why and pointers; when they disagree, the repo wins.
+11. Use SDD (file-based openspec artifacts, linked to a feature id) when a feature is large or ambiguous enough that a written spec saves rework. Small features go straight to code.
+12. For a risky change (auth, deploy, secrets, Substack calls, data loss), get one independent review of the finished diff before opening the PR; the author misses their own blind spots. Voice changes count only if the evals beat the baseline by more than the measured noise.
+13. Each feature ends in one small PR whose description lists the verification commands and their results. `risk:low` PRs merge themselves when green; `risk:high` PRs are merged by the Underdoc Writer bot (or Ricardo) once all checks are green and the finished diff has had one review (see Merging by risk tier). Agents opening a PR fix failing checks, stop when it is green, and do not merge their own PR.
+14. Parallel agents use one git worktree each (outside `/tmp`), each with its own `.codegraph/` index, so they never share a working tree or an index.
+15. Delegating to subagents is optional: use it when reading or checking would flood the main context, not by default.
+
+## Blockers in unattended runs
+
+When you cannot continue without a person (a login, a decision, a manual run), stop the blocked work, write the blocker under "Current blocker" in `progress.md`, and repeat it in the PR description. Do not work around it.
+
+## End of session (clean state)
+
+- `./init.sh --quick` passes.
+- `progress.md` (current state, a short session record) and `feature_list.json` match what is true.
+- No feature is `passing` without evidence.
+- Unfinished work and blockers are recorded, so the next session can continue without asking.
+
+## Merging by risk tier
+
+After the 6 CI checks pass, the `Risk tier` job labels each same-repo PR from the paths it changes ([scripts/risk_tier.py](scripts/risk_tier.py)). `risk:low` (docs, Markdown except `AGENTS.md` and `CLAUDE.md`, images, `feature_list.json`) merges itself (squash); `risk:high` (code, packages, voice, scripts, tests, CI, deploy, Substack, agent rules, anything unlisted) waits for Ricardo to merge. Reason: agents open PRs faster than Ricardo reviews them, and a docs change does not need the review a code or deploy change does.
 
 ## Where things are
 
 - Plan: [docs/product/capstone-plan.md](docs/product/capstone-plan.md)
 - How the harness layers fit: [docs/harness.md](docs/harness.md)
-- Decisions (one ADR each): [docs/build-log/](docs/build-log/)
+- Decisions (one ADR each) and the session archive: [docs/build-log/](docs/build-log/)
 - Session handoff: [progress.md](progress.md)
 - Feature state and evidence: [feature_list.json](feature_list.json)
 - Startup and baseline verification: [init.sh](init.sh)
 - Harness checks (feature list, certification): [scripts/](scripts/)
-- `src/` is the capstone FastMCP server (course template layout, `uv run python -m src.server`); `make help` lists the commands
+- `src/` is the capstone FastMCP server (course template layout, `uv run python -m src.server`); `make help` lists the commands. MCP API: [docs/mcp-api.md](docs/mcp-api.md)
 - `packages/nova` (research agent) and `packages/brown` (writing workflow): course code imported with git subtree; each has its own tests, run by `init.sh`
 - `voice/`: the canonical voice (skill rules, `checks/check.py` gates, brief template in `pipeline/`, corpus). `UNDERDOC_HARNESS_PATH` points here; `init.sh` sets it when unset. The `underdoc-writer` skill reads `voice/skill/`
-- Planned, not created yet: `evals/`, `drafts/<slug>/`
+- `drafts/<slug>/`: local post drafts, gitignored (the repo is public). `evals/` is planned (s3-007)
 - Claude Code Stop hook (`.claude/settings.json` + `scripts/stop_hook.sh`): with uncommitted changes, an agent cannot end its turn while `./init.sh --quick` fails
-- Deadline: cloud deployment and certification submitted before 2026-12-06 (trial credits end)
 
 ## Definition of done
 
-A feature is done when all of these hold:
-
-- The target behavior is implemented.
-- Every command in the feature's `verification` ran, and its result is in `evidence`.
-- `./init.sh` passes with the change applied.
-- `feature_list.json` and `progress.md` are updated, and the repo can be resumed from a clean session.
-- The change is a small PR with the verification results in its description.
+A feature is done when the target behavior is implemented, every command in its `verification` ran with the result in `evidence`, `./init.sh` passes, `progress.md` and `feature_list.json` are updated, and the change is a small PR with the verification results in its description.
