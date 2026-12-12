@@ -9,6 +9,16 @@
 - **Audience:**
 - **Angle:**
 
+## Author material
+
+<!-- Required. Brown refuses to start a draft while any of these four is empty or still holds its <prompt>.
+     One line each, in your own words; the writer builds the post around them. -->
+
+- **Story:** <something that happened to you on this topic>
+- **Number:** <a measurement you took, with its unit>
+- **Mistake:** <what you got wrong or changed your mind on>
+- **Stance:** <the claim you will defend, one sentence someone could argue with>
+
 ## Section intents
 
 <!-- 3 to 6 numbered intents, one line each: what the section does, not what it says. -->

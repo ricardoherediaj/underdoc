@@ -24,6 +24,7 @@ from brown.builders import build_loaders, build_short_term_memory
 from brown.config import get_settings
 from brown.config_app import get_app_config as load_app_config
 from brown.config_app import log_startup_config
+from brown.gates import require_complete_brief
 from brown.observability import tracing
 from brown.workflows import (
     build_edit_article_workflow,
@@ -114,6 +115,8 @@ async def generate_article(dir_path: Path, ctx: Context) -> str:
         # The generated article will be saved as article.md in the specified directory,
         # with multiple review iterations applied as article_000.md, article_001.md, etc.
     """
+
+    require_complete_brief(Path(dir_path) / app_config.context.article_guideline_uri)
 
     async with build_short_term_memory(app_config) as checkpointer:
         generate_article_workflow = build_generate_article_workflow(checkpointer=checkpointer)
