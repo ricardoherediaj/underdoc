@@ -8,6 +8,7 @@ Session handoff. Keep it short: older session records, the October plan and earl
 - Merged on `main` but not passing yet: s3-003 HITL approval (PRs #10, #11, #17) and the s3-004 Substack draft tool (PR #9). Each still needs a manual run, listed below.
 - Also on `main`: Cloud Run HTTP transport (PR #13), Nova chat models through OpenCode Go (PR #16), the first-person README (PRs #18, #19).
 - Open PRs, waiting on Ricardo to review and merge: #20 README architecture diagram, #21 diagram generator, #22 Brown writes with GPT-6 Luna, #23 s3-004 export fallback when the Substack API fails, #24 Cloud Run deploy from GitHub Actions (s4-003).
+- Writer and editor model: Brown uses `opencode_go:gpt-6-luna` (`packages/brown/configs/underdoc-luna.yaml`, the `.mcp.json` default) because DeepSeek V4 Pro refused most posts with `content_filter`; Claude Haiku 5.5 is the recommended fallback (ADR 0003, PR #22).
 - Cloud: the 2026-12-06 trial deadline passed. Billing was upgraded and a 5 euro budget is set on project `nova-brown`. Nova's cloud database is Neon (secret `nova-database-url`); Cloud SQL was deleted.
 - Certification: `check_certification.py --strict` fails on one item, custom features 3/4.
 
