@@ -8,8 +8,8 @@ The repo is the system of record. Each concern has one owner; the other layers o
 | Session handoff | `progress.md` | Engram keeps a pointer to it, not a copy |
 | Project rules | `AGENTS.md` | The user-level gentle-ai CLAUDE.md governs how the agent works and is never duplicated here |
 | Large features | SDD with openspec artifacts in the repo, linked to a feature id | Small features skip SDD and go straight to code |
-| Verification | `make verify` (`init.sh`) + `scripts/check_*.py` + pytest + voice evals | Claude Code hooks run them; a claim without a command and result does not count |
-| Checking | Separate reviewer agents and evals | The author never grades their own work |
+| Verification | `make verify` (`init.sh`) + `scripts/check_*.py` + pytest + voice evals | The Stop hook and CI run them; a claim without a command and result does not count |
+| Checking | One independent review of the finished diff for risky changes; evals for voice changes | The author does not grade their own risky work; there is no per-step reviewer |
 | Code navigation | CodeGraph, one index per worktree | Never copy or symlink another checkout's `.codegraph/` |
 | Decisions | `docs/build-log/` ADRs | Engram holds the raw record and the why, with pointers to the ADR |
 | Memory | Engram | Why and pointers only; when it disagrees with the repo, the repo wins |
@@ -20,11 +20,12 @@ The repo is the system of record. Each concern has one owner; the other layers o
 
 ## How work speeds up
 
-- Parallel worktrees: one feature per worktree under `~/Documents/underdoc-worktrees/<name>`, started from Orca, each with its own `.codegraph/` index and its own `in_progress` feature.
+- Parallel worktrees: one feature per worktree (Orca creates them; never under `/tmp`), each with its own `.codegraph/` index and its own `in_progress` feature.
 - Loops with a machine-checkable stop condition: a loop ends when the feature's verification passes and its evidence is recorded, or when the call budget runs out. A loop never ends on the agent's own judgment.
-- Delegation by role: an explorer maps code, one writer changes it, a verifier runs the checks. Keep a single writer per worktree.
+- Delegation when it pays: hand broad reading or long checks to a subagent when they would flood the main context. It is advised, never required. Keep a single writer per worktree.
 - Long evals run in the background and write results to files; the session continues and reads them later.
-- Small PRs with evidence: human review is the real bottleneck, so each PR is one feature and lists the verification commands and their results.
+- Small PRs with evidence: human review is the real bottleneck, so each PR is one feature and lists the verification commands and their results. Ricardo merges every PR; agents stop when checks are green.
+- Blockers in unattended runs: record them under "Current blocker" in `progress.md` and in the PR description, then stop the blocked work.
 
 ## Certification tracking
 
