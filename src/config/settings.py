@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     substack_publication_url: str | None = Field(default=None, alias="SUBSTACK_PUBLICATION_URL", description="Substack publication URL")
     substack_session_token: SecretStr | None = Field(default=None, alias="SUBSTACK_SESSION_TOKEN", description="Substack session cookie")
     substack_user_id: str | None = Field(default=None, alias="SUBSTACK_USER_ID", description="Substack user id")
+    substack_chrome_cookie: bool = Field(
+        default=True, alias="SUBSTACK_CHROME_COOKIE", description="Read substack.sid from the local Chrome profile before the env token"
+    )
 
 
 settings = Settings()

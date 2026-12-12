@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass, field
+from html import escape
 
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
@@ -47,6 +48,29 @@ def apply_uploads(document: dict[str, object], uploads: dict[str, UploadedImage]
         attrs["width"] = uploaded.width
         attrs["height"] = uploaded.height
     return document
+
+
+def render_export_html(markdown: str, *, title: str, image_sources: dict[str, str]) -> str:
+    """Render the body as a standalone HTML page that pastes cleanly into the Substack editor.
+
+    Used when the Substack API is unavailable. ``image_sources`` maps each image path
+    as written in the Markdown to the local reference the page should use instead.
+    """
+    tokens = _PARSER.parse(markdown)
+    for token in tokens:
+        for child in token.children or []:
+            if child.type == "image":
+                src = str(child.attrGet("src") or "")
+                child.attrSet("src", image_sources.get(src, src))
+    article = _PARSER.renderer.render(tokens, _PARSER.options, {})
+    return (
+        "<!doctype html>\n"
+        '<html lang="en">\n<head>\n<meta charset="utf-8">\n'
+        f"<title>{escape(title)}</title>\n"
+        "</head>\n<body>\n"
+        f"{article}"
+        "</body>\n</html>\n"
+    )
 
 
 def _blocks(tokens: list[Token], start: int = 0, end: int | None = None) -> list[dict[str, object]]:

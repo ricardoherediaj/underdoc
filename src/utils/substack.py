@@ -15,6 +15,7 @@ from typing import Protocol
 import httpx
 
 from ..config.settings import settings
+from .substack_session import SubstackSession
 
 IMAGE_ENDPOINT = "/api/v1/image"
 DRAFT_ENDPOINT = "/api/v1/drafts"
@@ -86,21 +87,26 @@ class SubstackHttpClient:
         self._timeout = timeout
 
     @classmethod
-    def from_settings(cls) -> SubstackHttpClient:
+    def from_settings(cls, session: SubstackSession | None) -> SubstackHttpClient:
+        """The client for the configured publication, signed in with the resolved session."""
         missing = [
             name
             for name, value in (
                 ("SUBSTACK_PUBLICATION_URL", settings.substack_publication_url),
-                ("SUBSTACK_SESSION_TOKEN", settings.substack_session_token),
+                ("SUBSTACK_SESSION_TOKEN", session),
                 ("SUBSTACK_USER_ID", settings.substack_user_id),
             )
             if not value
         ]
         if missing:
-            raise SubstackAuthError("Substack credentials are not set: add " + ", ".join(missing) + " to the env file (see .env.sample).")
+            raise SubstackAuthError(
+                "Substack credentials are not set: add "
+                + ", ".join(missing)
+                + " to the env file (see .env.sample); no substack.sid cookie was found in Chrome either."
+            )
         return cls(
             publication_url=settings.substack_publication_url,
-            session_token=settings.substack_session_token.get_secret_value(),
+            session_token=session.token,
             user_id=settings.substack_user_id,
         )
 
