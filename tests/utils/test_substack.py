@@ -7,7 +7,7 @@ import json
 import pytest
 
 from src.tools import substack_draft
-from src.utils import substack
+from src.utils import substack, substack_document
 from src.utils.substack import (
     ALLOWED_ENDPOINTS,
     DRAFT_ENDPOINT,
@@ -50,7 +50,7 @@ def test_the_interface_has_no_publish_method():
 
 
 def test_no_publish_call_in_the_source():
-    for module in (substack, substack_draft):
+    for module in (substack, substack_draft, substack_document):
         source = inspect.getsource(module)
         assert "publish_draft" not in source, module.__name__
         assert '/publish"' not in source and "/publish'" not in source, module.__name__

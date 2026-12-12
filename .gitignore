@@ -9,3 +9,6 @@ outputs/
 
 # Unpublished post drafts stay local (public repo)
 drafts/
+
+# Local agent tool cache
+.atl/
