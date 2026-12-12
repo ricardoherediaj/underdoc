@@ -189,6 +189,8 @@ Rough count per full iteration: about 22 Brown generations at 6 or more calls ea
 
 Section survival definition: split both versions on H2 headings. Match sections by normalized heading text; unmatched sections fall back to matching by position. A section survives when `difflib.SequenceMatcher(None, draft, published).ratio()` is 0.7 or higher on whitespace-normalized text. A draft section with no match counts as not surviving. The script lives in `evals/` and has one test.
 
+Amendment 2026-12-12 (s3-008): the ratio is computed over word tokens with autojunk off, `SequenceMatcher(None, draft.split(), published.split(), autojunk=False)`. With autojunk on, characters that fill more than 1% of a text over 200 characters are ignored, which pulled a lightly edited section from 0.85 to 0.67; over characters, unrelated English text still scores about 0.5. When a post has no H2, the shallowest heading level below H1 is the section level (Brown and the RSS export write sections as H3). Command: [evals/README.md](../../evals/README.md).
+
 The first 3 posts form the online baseline; later posts compare against it. If offline VoiceAdherence is high but sections get rewritten, the judge is misaligned, and that becomes a ratchet action (section 10).
 
 ### Capstone success
