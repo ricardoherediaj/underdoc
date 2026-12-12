@@ -22,4 +22,5 @@ Add `packages/brown/configs/underdoc-luna.yaml`: `underdoc-fallback.yaml` with `
 
 - `underdoc-fallback.yaml` (DeepSeek V4 Pro) and `underdoc-glm.yaml` stay as fallbacks. To switch, set `CONFIG_FILE` in `.mcp.json` to one of them and restart the `brown` MCP server.
 - Luna now writes, edits and reviews, so the reviewer is the same model as the writer. Voice quality on Luna is not yet measured against the 2026-10-24 baseline; the S1 eval targets in `packages/brown/Makefile` still run `underdoc-fallback.yaml`, and a Luna eval run is a follow-up.
+- Bake-off on 2026-12-12, on the October tuning set plus the 2026-12-05 brief: `deepseek-v4-pro` refused 7 of 8 posts with `content_filter`; `gpt-6-luna` wrote 6 of 8, and both failures came from the `deepseek-v4.1-flash` Mermaid media node, before the writer ran; `claude-haiku-5-5` wrote 8 of 8. Luna and Haiku both scored about 0.79 VoiceAdherence at about 0.015 USD per post. Luna stays the default and Haiku is the recommended fallback, ahead of `underdoc-fallback.yaml`.
 - `tests/brown/models/test_opencode_go.py` checks that the new config parses with Luna as writer.
