@@ -124,3 +124,76 @@ jobs:
       - name: 🧪 Run tests
         working-directory: voice
         run: python3 -I -m unittest discover -s tests -q
+
+  # Risk tiers: after the 6 checks pass on a same-repo PR, label it risk:low or risk:high.
+  # risk:low (docs, markdown, images) gets auto-merge (squash); risk:high waits for Ricardo.
+  # The classifier and its pattern lists (scripts/risk_tier.py) come from the base branch,
+  # so a PR cannot edit them to lower its own tier.
+  risk-tier:
+    name: Risk tier
+    needs: [qa, harness, tests, tests-voice]
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write # merge the PR once auto-merge fires
+      pull-requests: write # add the label, enable or disable auto-merge
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: 🛎️ Checkout the base branch (trusted classifier)
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: 🐍 Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version-file: ".python-version"
+
+      - name: 🏷️ Classify
+        id: classify
+        shell: bash
+        run: |
+          if [ ! -f scripts/risk_tier.py ]; then
+            echo "tier=high" >> "$GITHUB_OUTPUT"
+            printf '## Risk tier: risk:high\n\nThe base branch has no scripts/risk_tier.py yet: defaulting to high.\n' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)' \
+            | python3 -I scripts/risk_tier.py >> "$GITHUB_STEP_SUMMARY"
+
+      - name: 🏷️ Label
+        env:
+          TIER: ${{ steps.classify.outputs.tier }}
+        run: |
+          other=$([ "$TIER" = low ] && echo high || echo low)
+          gh pr edit "$PR" --repo "$REPO" --add-label "risk:$TIER" --remove-label "risk:$other"
+
+      - name: 🤖 Enable auto-merge (risk:low)
+        if: steps.classify.outputs.tier == 'low' && !github.event.pull_request.draft
+        shell: bash
+        run: |
+          if out=$(gh pr merge "$PR" --repo "$REPO" --auto --squash 2>&1); then
+            printf '\nAuto-merge (squash) enabled: %s\n' "$out" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          lower=$(echo "$out" | tr '[:upper:]' '[:lower:]')
+          if [[ "$lower" == *"auto merge is not allowed"* || "$lower" == *"auto-merge is not allowed"* ]]; then
+            fix="Ricardo must turn on Settings > General > Allow auto-merge: gh repo edit $REPO --enable-auto-merge"
+          elif [[ "$lower" == *"protected branch"* || "$lower" == *"branch protection"* || "$lower" == *"review"* ]]; then
+            fix="Branch protection on main blocks the merge. Ricardo must relax the rule named in the error (Settings > Branches > main), for example: gh api -X DELETE repos/$REPO/branches/main/protection/required_pull_request_reviews"
+          else
+            fix="Unrecognised error; the PR waits for Ricardo."
+          fi
+          printf '\nAuto-merge failed: %s\n\n%s\n' "$out" "$fix" >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::$fix"
+          exit 1
+
+      # A PR first classified low may have auto-merge armed; a later push that adds code must disarm it.
+      # Fails quietly when auto-merge was not enabled.
+      - name: ✋ Disable auto-merge (risk:high)
+        if: steps.classify.outputs.tier != 'low'
+        run: gh pr merge "$PR" --repo "$REPO" --disable-auto || true
