@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from fastmcp import FastMCP
+from fastmcp.server.auth.providers.descope import DescopeProvider
 
 from .config.settings import settings
 from .routers.prompts import register_mcp_prompts
@@ -50,7 +51,15 @@ def resolve_server_config(
 
 def create_mcp_server() -> FastMCP:
     """Create and configure the MCP server instance."""
-    mcp = FastMCP(name=settings.server_name, version=settings.version)
+    auth_provider = None
+    if settings.descope_project_id and settings.server_base_url:
+        auth_provider = DescopeProvider(
+            project_id=settings.descope_project_id,
+            descope_base_url=settings.descope_base_url,
+            base_url=settings.server_base_url,
+        )
+
+    mcp = FastMCP(name=settings.server_name, version=settings.version, auth=auth_provider)
 
     register_mcp_tools(mcp)
     register_mcp_resources(mcp)
