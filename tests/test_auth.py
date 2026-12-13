@@ -14,6 +14,9 @@ from src.server import OwnerOnlyDescopeProvider, create_mcp_server
 PROJECT_ID = "P3NOLdzc2L2cUR93vU4o73oLDEh2"
 DESCOPE_BASE_URL = "https://api.descope.com"
 PROJECT_ISSUER = f"{DESCOPE_BASE_URL}/v1/apps/{PROJECT_ID}"
+MCP_SERVER_ID = "RS3NOfqpq9dUrLSedyD5XeHUVNi25"
+MCP_SERVER_ISSUER = f"{DESCOPE_BASE_URL}/v1/apps/agentic/{PROJECT_ID}/{MCP_SERVER_ID}"
+RESOURCE_URI = "https://example.com/mcp"
 OWNER = "K-owner-subject"
 STRANGER = "U-signed-up-stranger"
 
@@ -200,3 +203,38 @@ class TestDescopeAuthHttp:
         response = self.call(client, token)
         assert response.status_code == 200
         assert "serverInfo" in response.text
+
+    # Tokens Claude gets through the Descope MCP Server resource (DCR): agentic issuer,
+    # aud = the resource URI (SERVER_URL + /mcp), not the project ID.
+    def test_accepts_owner_mcp_server_token(self, client, keys):
+        token = keys.create_token(subject=OWNER, issuer=MCP_SERVER_ISSUER, audience=[RESOURCE_URI])
+        assert self.call(client, token).status_code == 200
+
+    def test_rejects_stranger_mcp_server_token(self, client, keys):
+        token = keys.create_token(subject=STRANGER, issuer=MCP_SERVER_ISSUER, audience=[RESOURCE_URI])
+        assert self.call(client, token).status_code == 401
+
+    def test_rejects_owner_token_for_another_resource(self, client, keys):
+        token = keys.create_token(subject=OWNER, issuer=MCP_SERVER_ISSUER, audience=["https://other.example.com/mcp"])
+        assert self.call(client, token).status_code == 401
+
+
+class TestOAuthMetadata:
+    """Protected resource metadata points clients at the right Descope issuer."""
+
+    def metadata(self, config):
+        with patch("src.server.settings", config):
+            mcp = create_mcp_server()
+        with TestClient(mcp.http_app(path="/mcp")) as test_client:
+            return test_client.get("/.well-known/oauth-protected-resource/mcp").json()
+
+    def test_advertises_mcp_server_issuer_when_configured(self):
+        data = self.metadata(descope_settings(DESCOPE_MCP_SERVER_ID=MCP_SERVER_ID))
+        assert data["resource"] == RESOURCE_URI
+        assert [s.rstrip("/") for s in data["authorization_servers"]] == [MCP_SERVER_ISSUER]
+        assert data["scopes_supported"] == ["openid", "profile", "email", "offline_access"]
+
+    def test_advertises_project_issuer_by_default(self):
+        data = self.metadata(descope_settings())
+        assert data["resource"] == RESOURCE_URI
+        assert [s.rstrip("/") for s in data["authorization_servers"]] == [PROJECT_ISSUER]

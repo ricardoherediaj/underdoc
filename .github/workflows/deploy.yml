@@ -35,6 +35,9 @@ env:
   # Descope (s4-002). The project ID is public. SERVER_URL is the canonical Cloud Run URL
   # and the only one MCP clients should use: OAuth metadata advertises it as the resource.
   DESCOPE_PROJECT_ID: P3NOLdzc2L2cUR93vU4o73oLDEh2
+  # Descope MCP Server resource (uri SERVER_URL/mcp): MCP clients such as Claude register
+  # here (DCR) and sign in through the project's sign-in flow (no sign-up).
+  DESCOPE_MCP_SERVER_ID: RS3NOfqpq9dUrLSedyD5XeHUVNi25
   SERVER_URL: https://underdoc-mcp-server-213003370824.europe-west1.run.app
 
 jobs:
@@ -76,7 +79,7 @@ jobs:
             --port 8080 \
             --min-instances 0 \
             --max-instances 1 \
-            --set-env-vars "^@^UNDERDOC_HARNESS_PATH=/app/voice@DESCOPE_PROJECT_ID=${DESCOPE_PROJECT_ID}@SERVER_URL=${SERVER_URL}@DESCOPE_ALLOWED_SUBJECTS=${{ vars.DESCOPE_ALLOWED_SUBJECTS }}" \
+            --set-env-vars "^@^UNDERDOC_HARNESS_PATH=/app/voice@DESCOPE_PROJECT_ID=${DESCOPE_PROJECT_ID}@DESCOPE_MCP_SERVER_ID=${DESCOPE_MCP_SERVER_ID}@SERVER_URL=${SERVER_URL}@DESCOPE_ALLOWED_SUBJECTS=${{ vars.DESCOPE_ALLOWED_SUBJECTS }}" \
             --quiet
 
       - name: 🎫 Mint a Google ID token to reach the service while it is private

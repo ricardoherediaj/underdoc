@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from fastmcp import FastMCP
 from fastmcp.server.auth import AccessToken
-from fastmcp.server.auth.providers.descope import DescopeProvider
+from fastmcp.server.auth.providers.descope import DescopeProvider, _DescopeJWTVerifier
 
 from .config.settings import Settings, settings
 from .routers.prompts import register_mcp_prompts
@@ -90,11 +90,33 @@ def build_auth_provider(config: Settings) -> OwnerOnlyDescopeProvider | None:
     ]
     if missing:
         raise RuntimeError(f"Descope auth is partially configured; missing {', '.join(missing)}.")
+    base = config.descope_base_url.strip().rstrip("/")
+    resource_uri = f"{server_url.rstrip('/')}/mcp"
+    mcp_server_id = (config.descope_mcp_server_id or "").strip()
+    # Tokens a client gets for the Descope MCP Server resource carry the resource URI in
+    # aud; access-key and project tokens carry the project ID. Either is accepted, and the
+    # subject allowlist still applies to both.
+    verifier = _DescopeJWTVerifier(
+        descope_base_url=base,
+        project_id=project_id,
+        jwks_uri=f"{base}/{project_id}/.well-known/jwks.json",
+        issuer=f"{base}/v1/apps/{project_id}",
+        algorithm="RS256",
+        audience=[project_id, resource_uri],
+    )
+    if mcp_server_id:
+        # Advertise the MCP Server resource's issuer, where clients register (DCR).
+        location = {"config_url": f"{base}/v1/apps/agentic/{project_id}/{mcp_server_id}/.well-known/openid-configuration"}
+    else:
+        location = {"project_id": project_id, "descope_base_url": base}
     return OwnerOnlyDescopeProvider(
         allowed_subjects=subjects,
-        project_id=project_id,
-        descope_base_url=config.descope_base_url.strip(),
         base_url=server_url,
+        token_verifier=verifier,
+        # Only scopes a dynamically registered client can be granted; advertising any
+        # other (Descope's discovery lists phone) makes sign-in fail with invalid_scope.
+        scopes_supported=["openid", "profile", "email", "offline_access"],
+        **location,
     )
 
 
