@@ -50,31 +50,17 @@ Already in place; recorded here so a rebuild does not have to rediscover it.
 
 Normally nobody deploys by hand: `.github/workflows/deploy.yml` deploys on every push to `main` that touches `src/`, `voice/`, `Dockerfile`, `.dockerignore`, `pyproject.toml`, `uv.lock` or the workflow itself. It can also be run from the Actions tab with `workflow_dispatch`.
 
-The workflow authenticates with WIF, configures Docker for `europe-west1-docker.pkg.dev`, builds and pushes `.../underdoc-mcp-server:<commit-sha>`, then deploys with exactly these flags:
+The workflow authenticates with WIF, configures Docker for `europe-west1-docker.pkg.dev`, builds and pushes `.../underdoc-mcp-server:<commit-sha>`, then rolls out in checked steps (s4-002: Descope is the auth layer and the service is public at the IAM layer):
 
-```sh
-gcloud run deploy underdoc-mcp-server \
-  --image europe-west1-docker.pkg.dev/nova-brown/underdoc/underdoc-mcp-server:<commit-sha> \
-  --project nova-brown \
-  --region europe-west1 \
-  --port 8080 \
-  --min-instances 0 \
-  --max-instances 1 \
-  --set-env-vars UNDERDOC_HARNESS_PATH=/app/voice \
-  --no-allow-unauthenticated \
-  --quiet
-```
+1. Check the repo variables `DESCOPE_ALLOWED_SUBJECTS` (required: Descope user or access key IDs) and `DESCOPE_ALLOWED_CLIENTS` (OAuth client IDs of MCP clients such as Claude; empty rejects every MCP-client token).
+2. Deploy a candidate revision with `--no-traffic --tag c-<sha7>` and the Descope env (`DESCOPE_PROJECT_ID`, `DESCOPE_MCP_SERVER_ID`, `SERVER_URL`, both allowlists). Deploying never touches IAM.
+3. Run `scripts/check_descope_gate.sh` against the candidate's tag URL, with a Google ID token in `X-Serverless-Authorization`. Calls without a valid Descope token must get 401, and the OAuth metadata must advertise `SERVER_URL/mcp` and the Descope MCP Server issuer.
+4. Move 100% of traffic to the candidate, bind `allUsers` to `roles/run.invoker` (a no-op after the first deploy), and run the gate check again on the public URL. It waits up to 5 minutes while Cloud Run still answers 403 for a new binding.
+5. Remove the candidate tag. If a step fails after the traffic switch, the workflow removes `allUsers`, so the service goes private (an outage, never an exposure). A failure before the switch leaves the previous checked revision serving.
 
-It finishes by asserting that an unauthenticated call to `/mcp` gets 401 or 403, so a deploy that accidentally makes the service public fails.
+While the service is already public, the candidate's tag URL is reachable during step 3. It is unlisted, and it is removed in step 5.
 
-Same deploy with your own gcloud auth, for when Actions is not the way:
-
-```sh
-# Build and push first (Docker must be logged in to the registry), then:
-scripts/deploy.sh europe-west1-docker.pkg.dev/nova-brown/underdoc/underdoc-mcp-server:<commit-sha>
-```
-
-`scripts/deploy.sh` takes the full image reference, tag included, and never builds or picks a tag itself.
+`scripts/deploy.sh` does not set the Descope env. A revision deployed with it refuses to start (it fails closed on Cloud Run without Descope), so use the workflow.
 
 ## Logs
 
@@ -108,23 +94,29 @@ gcloud run services update-traffic underdoc-mcp-server \
   --region europe-west1
 ```
 
-Rolling back traffic does not delete the bad revision; the next successful deploy creates a new one. To roll back the image itself, redeploy the older SHA with `scripts/deploy.sh`.
+Rolling back traffic does not delete the bad revision; the next successful deploy creates a new one.
 
-## The service is private
+**Never send traffic to a revision older than the Descope rollout (PR #33).** Those revisions have no auth, and the service is public at the IAM layer. If you must, first remove public access: `gcloud run services remove-iam-policy-binding underdoc-mcp-server --member=allUsers --role=roles/run.invoker --project nova-brown --region europe-west1`.
 
-`--no-allow-unauthenticated` stays on until `s4-002` adds Descope auth. Until then Cloud Run's IAM check is the only door: every call needs an identity token from an account with `roles/run.invoker` on the service, and an anonymous call gets 403.
+## Who can call the service
 
-To poke at the deployed server while it is private, either mint a token:
+Cloud Run lets anyone reach the service (`allUsers` has `roles/run.invoker`). The server itself (`src/server.py`, `OwnerOnlyDescopeProvider`) accepts a call only when the Descope token:
+
+- is signed by the project and issued for it (aud is the project ID or `SERVER_URL/mcp`), and is not expired;
+- has a subject on `DESCOPE_ALLOWED_SUBJECTS`;
+- if it came from the Descope MCP Server resource (an MCP client such as Claude), has a client ID on `DESCOPE_ALLOWED_CLIENTS`;
+- is not a refresh token.
+
+Everything else gets 401.
+
+Descope setup (project `P3NOLdzc2L2cUR93vU4o73oLDEh2`):
+
+- MCP Server resource `RS3NOfqpq9dUrLSedyD5XeHUVNi25`, for uri `SERVER_URL/mcp`, with DCR enabled. It uses the `sign-in` flow (existing users only, no sign-up) and skips consent.
+- To add a new MCP client: connect it once (it registers and gets 401), find its client ID in the Descope console under the MCP Server's clients, add it to the `DESCOPE_ALLOWED_CLIENTS` repo variable, and re-run the deploy workflow.
+
+To call it as the owner, exchange the test access key for a session JWT and send it as `Authorization: Bearer <jwt>`:
 
 ```sh
-curl -H "Authorization: Bearer $(gcloud auth print-identity-token)" \
-  https://underdoc-mcp-server-<hash>-ew.a.run.app/mcp
+curl -s -X POST https://api.descope.com/v1/auth/accesskey/exchange \
+  -H "Authorization: Bearer ${DESCOPE_PROJECT_ID}:${DESCOPE_TEST_ACCESS_KEY}" -d '{}' | jq -r .sessionJwt
 ```
-
-or proxy it to localhost and point an MCP client at the proxy:
-
-```sh
-gcloud run services proxy underdoc-mcp-server --project nova-brown --region europe-west1 --port 8081
-```
-
-Do not flip `--allow-unauthenticated` to make a client work; that publishes an unauthenticated MCP server.

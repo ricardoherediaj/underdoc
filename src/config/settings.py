@@ -44,6 +44,11 @@ class Settings(BaseSettings):
         alias="DESCOPE_ALLOWED_SUBJECTS",
         description="Descope subjects (user or access key IDs) allowed to call the server, separated by commas, spaces or semicolons",
     )
+    descope_allowed_clients: str = Field(
+        default="",
+        alias="DESCOPE_ALLOWED_CLIENTS",
+        description="OAuth client IDs (DCR clients such as Claude) allowed to use MCP Server tokens; empty rejects every such token",
+    )
     allow_unauthenticated: bool = Field(
         default=False,
         alias="UNDERDOC_ALLOW_UNAUTHENTICATED",

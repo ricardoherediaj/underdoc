@@ -19,6 +19,7 @@ MCP_SERVER_ISSUER = f"{DESCOPE_BASE_URL}/v1/apps/agentic/{PROJECT_ID}/{MCP_SERVE
 RESOURCE_URI = "https://example.com/mcp"
 OWNER = "K-owner-subject"
 STRANGER = "U-signed-up-stranger"
+CLAUDE_CLIENT = "claude-dcr-client"
 
 INITIALIZE = {
     "jsonrpc": "2.0",
@@ -43,6 +44,7 @@ def descope_settings(**overrides):
         "DESCOPE_PROJECT_ID": PROJECT_ID,
         "SERVER_URL": "https://example.com",
         "DESCOPE_ALLOWED_SUBJECTS": f"{OWNER}, another-owner-key",
+        "DESCOPE_ALLOWED_CLIENTS": CLAUDE_CLIENT,
     } | overrides
     return make_settings(**values)
 
@@ -79,6 +81,13 @@ class TestDescopeAuthWiring:
     def test_only_server_url_is_an_error(self):
         with (
             patch("src.server.settings", make_settings(SERVER_URL="https://example.com")),
+            pytest.raises(RuntimeError, match="partially configured"),
+        ):
+            create_mcp_server()
+
+    def test_only_mcp_server_id_is_an_error(self):
+        with (
+            patch("src.server.settings", make_settings(DESCOPE_MCP_SERVER_ID=MCP_SERVER_ID)),
             pytest.raises(RuntimeError, match="partially configured"),
         ):
             create_mcp_server()
@@ -207,15 +216,36 @@ class TestDescopeAuthHttp:
     # Tokens Claude gets through the Descope MCP Server resource (DCR): agentic issuer,
     # aud = the resource URI (SERVER_URL + /mcp), not the project ID.
     def test_accepts_owner_mcp_server_token(self, client, keys):
-        token = keys.create_token(subject=OWNER, issuer=MCP_SERVER_ISSUER, audience=[RESOURCE_URI])
+        token = keys.create_token(
+            subject=OWNER, issuer=MCP_SERVER_ISSUER, audience=[RESOURCE_URI], additional_claims={"azp": CLAUDE_CLIENT}
+        )
         assert self.call(client, token).status_code == 200
 
+    def test_rejects_owner_mcp_server_token_from_unlisted_client(self, client, keys):
+        """Anyone can register a DCR client and phish the owner into signing in; that token has the owner's sub."""
+        token = keys.create_token(
+            subject=OWNER, issuer=MCP_SERVER_ISSUER, audience=[RESOURCE_URI], additional_claims={"azp": "attacker-client"}
+        )
+        assert self.call(client, token).status_code == 401
+
+    def test_rejects_owner_mcp_server_token_without_client(self, client, keys):
+        token = keys.create_token(subject=OWNER, issuer=MCP_SERVER_ISSUER, audience=[RESOURCE_URI])
+        assert self.call(client, token).status_code == 401
+
+    def test_rejects_refresh_token(self, client, keys):
+        token = keys.create_token(subject=OWNER, issuer=PROJECT_ISSUER, audience=PROJECT_ID, additional_claims={"drn": "DSR"})
+        assert self.call(client, token).status_code == 401
+
     def test_rejects_stranger_mcp_server_token(self, client, keys):
-        token = keys.create_token(subject=STRANGER, issuer=MCP_SERVER_ISSUER, audience=[RESOURCE_URI])
+        token = keys.create_token(
+            subject=STRANGER, issuer=MCP_SERVER_ISSUER, audience=[RESOURCE_URI], additional_claims={"azp": CLAUDE_CLIENT}
+        )
         assert self.call(client, token).status_code == 401
 
     def test_rejects_owner_token_for_another_resource(self, client, keys):
-        token = keys.create_token(subject=OWNER, issuer=MCP_SERVER_ISSUER, audience=["https://other.example.com/mcp"])
+        token = keys.create_token(
+            subject=OWNER, issuer=MCP_SERVER_ISSUER, audience=["https://other.example.com/mcp"], additional_claims={"azp": CLAUDE_CLIENT}
+        )
         assert self.call(client, token).status_code == 401
 
 
