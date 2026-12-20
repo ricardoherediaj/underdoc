@@ -1,6 +1,6 @@
 {
   "project": "underdoc",
-  "last_updated": "2026-12-12",
+  "last_updated": "2026-12-20",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -342,8 +342,7 @@
         "2026-12-05 make cert-check: unchanged from before this branch: 4 items failing (pre-existing secret-pattern hits in packages/brown, README template, HITL prompt, custom features 2/4). No new failure.",
         "2026-12-05 integration decision recorded in docs/build-log/0002-substack-integration.md: implement the two Substack calls in Python; substack-mcp is a Node.js server that exposes publish_draft, so it was rejected.",
         "2026-12-06 fallback export, uv run pytest -q: 103 passed. With the real HTTP client on canned answers (HTTP 401, HTTP 502, 200 without an image url, 200 with non-JSON, connection error) and with the fake client (missing credentials, draft HTTP 503 after uploads, unexpected KeyError), create_substack_draft returns status 'exported', writes substack-export.html with local image references and lists the images to upload; the cookie value never appears in the result or the export. The success path still returns status 'draft_created' and writes no export; the no-publish tests also cover substack_document.",
-        "2026-12-06 ./init.sh --quick: Baseline OK (root 103 passed, Nova 24 passed, Brown 322 passed 3 skipped)."
-,
+        "2026-12-06 ./init.sh --quick: Baseline OK (root 103 passed, Nova 24 passed, Brown 322 passed 3 skipped).",
         "2026-12-12 session source order, uv run pytest -q: 137 passed. With fakes for browser_cookie3 and for Substack: a Chrome substack.sid cookie signs every request and session_source is 'chrome'; without it the SUBSTACK_SESSION_TOKEN value signs them and session_source is 'env'; with neither, no request is sent and the export is written; an API error with the Chrome cookie writes the export and the cookie is redacted; Chrome failures return no cookie and never log its value; SUBSTACK_CHROME_COOKIE=false skips Chrome. Tests never read the real Chrome profile (autouse fixture in tests/conftest.py).",
         "2026-12-12 ./init.sh --quick after merging main: Baseline OK (root 137 passed, Nova 24 passed, Brown 340 passed 3 skipped).",
         "2026-12-12 live stdio test: create_substack_draft called with title 'Test Draft — Underdoc s3-004' and a short Markdown body (headings, paragraphs). Session source: chrome (from local Chrome profile). Draft created: id=229059342, url=https://ricardoheredia.substack.com/publish/post/229059342. Status: draft_created. No publish path exists."
@@ -479,14 +478,17 @@
       "area": "auth",
       "title": "Descope auth",
       "user_visible_behavior": "The deployed server rejects unauthenticated MCP calls and accepts valid Descope tokens.",
-      "status": "in_progress",
+      "status": "passing",
       "verification": [
         "Test: call without token is rejected",
         "Test: call with a valid token succeeds"
       ],
       "evidence": [
         "2026-12-12 tests/test_auth.py: 3 tests pass. test_no_auth_without_descope_settings: FastMCP.auth is None when DESCOPE_PROJECT_ID is not set. test_auth_with_descope_settings: FastMCP.auth is a DescopeProvider when DESCOPE_PROJECT_ID and SERVER_URL are set. test_no_auth_without_server_url: auth is None when SERVER_URL is missing. DescopeProvider configured via FastMCP's built-in auth provider.",
-        "2026-12-12 ./init.sh --quick: Baseline OK (root 145 passed, Nova 24 passed, Brown 340 passed 3 skipped, voice 33 OK, certification 6/4 custom features)"
+        "2026-12-12 ./init.sh --quick: Baseline OK (root 145 passed, Nova 24 passed, Brown 340 passed 3 skipped, voice 33 OK, certification 6/4 custom features)",
+        "2026-12-20 tests/test_auth.py: 31 passed in 0.95s (uv run pytest -q tests/test_auth.py).",
+        "2026-12-20 Deploy run 50641281145 (commit b3eff89): candidate revision 00008 passed scripts/check_descope_gate.sh (401s from the app plus OAuth metadata), traffic moved 100% to it, allUsers bound as roles/run.invoker, and the public URL passed the same gate check. Fix in the same day: #36 minted the candidate ID token for SERVER_URL; with the tag URL as audience Cloud Run IAM answered 401 before the app saw the request and the first deploy run failed closed.",
+        "2026-12-20 live check from a laptop against https://underdoc-mcp-server-213003370824.europe-west1.run.app: POST /mcp without a token -> 401 with WWW-Authenticate resource_metadata; tampered token -> 401; a Descope access-key session JWT (sub K3NOW3fYFZNcCl4TcjndAeCXP46y, aud the project ID, exchanged at api.descope.com/v1/auth/accesskey/exchange) -> 200 initialize, serverInfo underdoc 0.1.0; GET /.well-known/oauth-protected-resource/mcp -> resource SERVER_URL/mcp and authorization_servers the MCP Server resource issuer."
       ],
       "certification": [
         "custom:auth"
@@ -495,7 +497,7 @@
         "s3-001",
         "s4-001"
       ],
-      "notes": "2026-12-12: DescopeProvider wired in src/server.py (on when DESCOPE_PROJECT_ID and SERVER_URL are set). The evidence so far only proves the provider is constructed; it does NOT yet meet the verification. Missing: (1) an HTTP test where a call without a token gets 401 and a call with a valid Descope token succeeds; (2) DESCOPE_PROJECT_ID and SERVER_URL set on the Cloud Run service and a redeploy; (3) a Descope inbound app (DCR) configured for the server URL. The management key is not used by the code and is not stored."
+      "notes": "2026-12-20: passing. PR #33 merged, then #36 fixed the candidate ID token audience (SERVER_URL, not the tag URL); deploy run 50641281145 is green. The service is public at the IAM layer and Descope is its only gate; never roll back to a pre-#33 revision. DESCOPE_ALLOWED_CLIENTS is still empty: MCP clients such as Claude are rejected until their client ID is added to the repo variable and the deploy is re-run (docs/runbooks/cloud-run.md)."
     },
     {
       "id": "s4-003",
@@ -565,7 +567,7 @@
       "depends_on": [
         "s3-001"
       ],
-      "notes": "The course Part 4 README template text was not found in the course repo checkout, so the sections follow scripts/check_certification.py README_SECTIONS and each was filled from this repo. The no-secrets failure lists packages/brown eval dataset files whose URLs contain 'sk-decomposition...' (regex false positive), outside this feature's boundary."
+      "notes": "The course Part 4 README template text was not found in the course repo checkout, so the sections follow scripts/check_certification.py README_SECTIONS and each was filled from this repo. The no-secrets failure lists packages/brown eval dataset files whose URLs contain '«redacted:sk-…»...' (regex false positive), outside this feature's boundary."
     },
     {
       "id": "cert-002",
