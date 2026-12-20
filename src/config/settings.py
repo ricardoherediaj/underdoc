@@ -30,5 +30,30 @@ class Settings(BaseSettings):
         default=True, alias="SUBSTACK_CHROME_COOKIE", description="Read substack.sid from the local Chrome profile before the env token"
     )
 
+    # Descope authentication
+    descope_project_id: str | None = Field(default=None, alias="DESCOPE_PROJECT_ID", description="Descope project ID for auth")
+    descope_base_url: str = Field(default="https://api.descope.com", alias="DESCOPE_BASE_URL", description="Descope API base URL")
+    server_base_url: str | None = Field(default=None, alias="SERVER_URL", description="Public URL for OAuth callbacks")
+    descope_mcp_server_id: str | None = Field(
+        default=None,
+        alias="DESCOPE_MCP_SERVER_ID",
+        description="Descope MCP Server resource ID (RS...); when set, OAuth metadata advertises its issuer for DCR",
+    )
+    descope_allowed_subjects: str = Field(
+        default="",
+        alias="DESCOPE_ALLOWED_SUBJECTS",
+        description="Descope subjects (user or access key IDs) allowed to call the server, separated by commas, spaces or semicolons",
+    )
+    descope_allowed_clients: str = Field(
+        default="",
+        alias="DESCOPE_ALLOWED_CLIENTS",
+        description="OAuth client IDs (DCR clients such as Claude) allowed to use MCP Server tokens; empty rejects every such token",
+    )
+    allow_unauthenticated: bool = Field(
+        default=False,
+        alias="UNDERDOC_ALLOW_UNAUTHENTICATED",
+        description="Allow HTTP on a non-loopback host without Descope (never on Cloud Run)",
+    )
+
 
 settings = Settings()

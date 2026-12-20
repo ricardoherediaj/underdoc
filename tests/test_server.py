@@ -80,6 +80,7 @@ def test_main_flags_override_environment(monkeypatch):
     fake = FakeMCP()
     monkeypatch.setattr(server, "create_mcp_server", lambda: fake)
     monkeypatch.setattr(sys, "argv", ["src.server", "--transport", "http", "--host", "0.0.0.0", "--port", "8080"])
+    monkeypatch.setattr(server.settings, "allow_unauthenticated", True)  # FakeMCP has no auth; see tests/test_auth.py
     monkeypatch.setenv("UNDERDOC_TRANSPORT", "stdio")
     monkeypatch.setenv("UNDERDOC_HOST", "127.0.0.1")
     monkeypatch.setenv("UNDERDOC_PORT", "9000")
