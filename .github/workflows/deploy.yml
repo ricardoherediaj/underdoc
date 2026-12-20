@@ -32,6 +32,13 @@ env:
   REGION: europe-west1
   SERVICE: underdoc-mcp-server
   IMAGE: europe-west1-docker.pkg.dev/nova-brown/underdoc/underdoc-mcp-server
+  # Descope (s4-002). The project ID is public. SERVER_URL is the canonical Cloud Run URL
+  # and the only one MCP clients should use: OAuth metadata advertises it as the resource.
+  DESCOPE_PROJECT_ID: P3NOLdzc2L2cUR93vU4o73oLDEh2
+  # Descope MCP Server resource (uri SERVER_URL/mcp): MCP clients such as Claude register
+  # here (DCR) and sign in through the project's sign-in flow (no sign-up).
+  DESCOPE_MCP_SERVER_ID: RS3NOfqpq9dUrLSedyD5XeHUVNi25
+  SERVER_URL: https://underdoc-mcp-server-213003370824.europe-west1.run.app
 
 jobs:
   deploy:
@@ -59,7 +66,36 @@ jobs:
           docker build --platform linux/amd64 -t "${IMAGE}:${GITHUB_SHA}" .
           docker push "${IMAGE}:${GITHUB_SHA}"
 
-      - name: 🚀 Deploy to Cloud Run
+      # Descope (s4-002) is the auth layer and the service is public at the IAM layer.
+      # A new revision gets no traffic until it has been checked on its own tag URL:
+      # it must reject calls without a valid Descope token. Only then does traffic move,
+      # and only then is allUsers bound (a no-op after the first deploy).
+      - name: 🧾 Check the Descope allowlist variables
+        env:
+          ALLOWED_SUBJECTS: ${{ vars.DESCOPE_ALLOWED_SUBJECTS }}
+          ALLOWED_CLIENTS: ${{ vars.DESCOPE_ALLOWED_CLIENTS }}
+        run: |
+          for name in ALLOWED_SUBJECTS ALLOWED_CLIENTS; do
+            value="${!name}"
+            if [[ "${value}" =~ [^A-Za-z0-9,_:/.-] ]]; then
+              echo "vars.DESCOPE_${name} has characters outside [A-Za-z0-9,_:/.-]." >&2
+              exit 1
+            fi
+          done
+          if [[ -z "${ALLOWED_SUBJECTS}" ]]; then
+            echo "vars.DESCOPE_ALLOWED_SUBJECTS is empty: create the repo variable before deploying." >&2
+            exit 1
+          fi
+          if [[ -z "${ALLOWED_CLIENTS}" ]]; then
+            echo "vars.DESCOPE_ALLOWED_CLIENTS is empty: MCP clients such as Claude are rejected until their client ID is added."
+          fi
+          echo "TAG=c-${GITHUB_SHA::7}" >> "${GITHUB_ENV}"
+
+      - name: 🚀 Deploy a candidate revision (no traffic, IAM unchanged)
+        id: deploy
+        env:
+          ALLOWED_SUBJECTS: ${{ vars.DESCOPE_ALLOWED_SUBJECTS }}
+          ALLOWED_CLIENTS: ${{ vars.DESCOPE_ALLOWED_CLIENTS }}
         run: |
           gcloud run deploy "${SERVICE}" \
             --image "${IMAGE}:${GITHUB_SHA}" \
@@ -68,23 +104,79 @@ jobs:
             --port 8080 \
             --min-instances 0 \
             --max-instances 1 \
-            --set-env-vars UNDERDOC_HARNESS_PATH=/app/voice \
-            --no-allow-unauthenticated \
+            --no-traffic \
+            --tag "${TAG}" \
+            --set-env-vars "^@^UNDERDOC_HARNESS_PATH=/app/voice@DESCOPE_PROJECT_ID=${DESCOPE_PROJECT_ID}@DESCOPE_MCP_SERVER_ID=${DESCOPE_MCP_SERVER_ID}@SERVER_URL=${SERVER_URL}@DESCOPE_ALLOWED_SUBJECTS=${ALLOWED_SUBJECTS}@DESCOPE_ALLOWED_CLIENTS=${ALLOWED_CLIENTS}" \
             --quiet
+          candidate_url="$(gcloud run services describe "${SERVICE}" --project "${PROJECT_ID}" --region "${REGION}" --format=json \
+            | python3 -c 'import json,os,sys; t=[x for x in json.load(sys.stdin)["status"]["traffic"] if x.get("tag")==os.environ["TAG"]]; print(t[0]["url"])')"
+          echo "Candidate URL: ${candidate_url}"
+          echo "CANDIDATE_URL=${candidate_url}" >> "${GITHUB_ENV}"
+          echo "candidate_url=${candidate_url}" >> "${GITHUB_OUTPUT}"
 
-      - name: 🔒 Check the service is still private
+      - name: 🎫 Mint a Google ID token for the candidate URL
+        id: idtoken
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.PROJECT_ID }}
+          workload_identity_provider: projects/213003370824/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider
+          service_account: github-actions-deployer@nova-brown.iam.gserviceaccount.com
+          token_format: id_token
+          id_token_audience: ${{ steps.deploy.outputs.candidate_url }}
+          id_token_include_email: true
+
+      - name: 🔒 Check the candidate rejects calls without a valid Descope token
+        env:
+          GOOGLE_ID_TOKEN: ${{ steps.idtoken.outputs.id_token }}
+          EXPECTED_RESOURCE: ${{ env.SERVER_URL }}/mcp
+          EXPECTED_AUTH_SERVER: https://api.descope.com/v1/apps/agentic/${{ env.DESCOPE_PROJECT_ID }}/${{ env.DESCOPE_MCP_SERVER_ID }}
         run: |
-          url="$(gcloud run services describe "${SERVICE}" \
+          # The Google ID token goes in X-Serverless-Authorization (IAM layer), so the app
+          # sees only what is in Authorization (Descope layer).
+          scripts/check_descope_gate.sh "${CANDIDATE_URL}" -H "X-Serverless-Authorization: Bearer ${GOOGLE_ID_TOKEN}"
+
+      - name: 🔀 Send all traffic to the checked revision
+        id: shift
+        run: |
+          gcloud run services update-traffic "${SERVICE}" \
             --project "${PROJECT_ID}" \
             --region "${REGION}" \
-            --format='value(status.url)')"
-          status="$(curl -s -o /dev/null -w '%{http_code}' "${url}/mcp")"
-          echo "Unauthenticated GET ${url}/mcp -> ${status}"
-          case "${status}" in
-            401|403) echo "OK: the service rejects unauthenticated calls." ;;
-            *)
-              echo "Expected 401 or 403 from an unauthenticated call, got ${status}." >&2
-              exit 1
-              ;;
-          esac
-          echo "Service URL: ${url}"
+            --to-tags "${TAG}=100" \
+            --quiet
+
+      - name: 🌐 Make sure the service is public (Descope is the gate)
+        run: |
+          gcloud run services add-iam-policy-binding "${SERVICE}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --member=allUsers \
+            --role=roles/run.invoker \
+            --quiet
+
+      - name: 🔒 Check public calls without a valid Descope token are rejected
+        env:
+          WAIT_FOR_401_SECONDS: "300"
+          EXPECTED_AUTH_SERVER: https://api.descope.com/v1/apps/agentic/${{ env.DESCOPE_PROJECT_ID }}/${{ env.DESCOPE_MCP_SERVER_ID }}
+        run: scripts/check_descope_gate.sh "${SERVER_URL}"
+
+      - name: 🧹 Remove the candidate tag
+        if: always() && steps.deploy.outcome == 'success'
+        run: |
+          gcloud run services update-traffic "${SERVICE}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --remove-tags "${TAG}" \
+            --quiet || echo "Could not remove tag ${TAG}."
+
+      # Fail safe once the new revision is serving: if its public check failed, the
+      # service must not stay public. This makes the service private (an outage, not an
+      # exposure). A failure before traffic moved leaves the checked revision serving.
+      - name: 🧯 On failure after the traffic switch, remove public access
+        if: failure() && steps.shift.outcome == 'success'
+        run: |
+          gcloud run services remove-iam-policy-binding "${SERVICE}" \
+            --project "${PROJECT_ID}" \
+            --region "${REGION}" \
+            --member=allUsers \
+            --role=roles/run.invoker \
+            --quiet
