@@ -12,5 +12,6 @@ def build_handler(thread_id: str, tags: list[str] | None = None):
         tags=tags,
         thread_id=thread_id,
         metadata=metadata,
+        project_name=get_settings().OPIK_PROJECT_NAME,
     )
     return opik_tracer

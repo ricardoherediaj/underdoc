@@ -14,6 +14,7 @@ from .config.settings import Settings, settings
 from .routers.prompts import register_mcp_prompts
 from .routers.resources import register_mcp_resources
 from .routers.tools import register_mcp_tools
+from .utils.observability import configure_opik
 
 DEFAULT_TRANSPORT = "stdio"
 DEFAULT_HOST = "127.0.0.1"
@@ -198,4 +199,5 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    configure_opik(settings)
     main()

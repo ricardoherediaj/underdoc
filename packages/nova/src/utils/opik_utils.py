@@ -34,6 +34,7 @@ def configure_opik():
             use_local=False,
             force=True,
             automatic_approvals=True,
+            project_name=settings.opik_project_name,
         )
     except Exception:
         logger.warning(
@@ -109,7 +110,7 @@ class TrackedLangChainModel:
         config = kwargs.get("config", {})
         callbacks = config.get("callbacks", [])
 
-        opik_tracer: OpikTracer = OpikTracer(project_name=self._project_name)
+        opik_tracer: OpikTracer = OpikTracer(project_name=self._project_name, tags=["nova"])
 
         # Check if our tracer is already in the callbacks
         if opik_tracer not in callbacks:

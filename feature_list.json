@@ -383,14 +383,17 @@
       "area": "observability",
       "title": "Opik traces for Nova, Brown and Underdoc",
       "user_visible_behavior": "One post run shows linked traces across Nova, Brown and Underdoc in Opik.",
-      "status": "not_started",
+      "status": "passing",
       "verification": [
         "A run produces traces for all three packages in the Opik project",
         "Generation time is readable from the traces"
       ],
       "evidence": [
         "2026-12-12 Brown Opik integration: opik.configure() successful, OpikTracer injected into LangChain model calls. Trace id=01a26c3e-dbd6-78c3-abb8-8f12a41247d5 in workspace rheredia8: name=ChatGoogleGenerativeAI, start=2026-12-12T21:53:08Z, end=2026-12-12T21:53:10Z, duration=2382ms. Generation time readable from start_time/end_time/duration fields.",
-        "2026-12-12 Opik API confirms 3 traces in Default Project from Brown test runs. Nova opik_utils.py has TrackedLangChainModel for tracing. Underdoc server settings include opik_api_key and opik_workspace."
+        "2026-12-12 Opik API confirms 3 traces in Default Project from Brown test runs. Nova opik_utils.py has TrackedLangChainModel for tracing. Underdoc server settings include opik_api_key and opik_workspace.",
+        "2026-12-20 uv run pytest -q: 177 passed. tests/utils/test_observability.py: configure_opik is off without keys and sends the project name when on; traced opens one span per call for a sync tool and an async prompt (underdoc.<name>, project from settings, tags s3-006).",
+        "2026-12-20 One run, Opik project `underdoc` (workspace rheredia8), read from GET /v1/private/traces?project_name=underdoc: Underdoc: underdoc.post_angle_and_structure 7.66 ms (trace 01a29408-f302-76c1-bfd7-258c079c5e4f) and underdoc.approve_angle_and_structure 1.243 ms and 0.46 ms, from an in-memory MCP client calling the prompt and the approval tool. Nova: ChatGoogleGenerativeAI 13435.847 ms, tags ['nova'] (trace 01a29409-dda5-7e76-a5c9-5bdd81628578), from a Gemini 3.7 Flash call through Nova's get_chat_model on Vertex. Brown: LangGraph 228113.978 ms, 27 spans, 9 LLM spans, tags ['generate'] (trace 01a29409-8979-7e9c-a138-ece57b602a51), from a generate_article run in drafts/s3-006-trace-run (config underdoc-gemini.yaml, article.md plus four iterations). Durations are Opik's duration field in ms.",
+        "2026-12-20 ./init.sh --quick: Baseline OK (root 177 passed, Nova 24, Brown 340 passed 3 skipped, voice gates OK, certification 7/4 custom features)."
       ],
       "certification": [
         "custom:observability"
@@ -399,7 +402,7 @@
         "s3-001",
         "s0-003"
       ],
-      "notes": "2026-12-12 partial: Opik keys set locally (workspace rheredia8). Only Brown traces are confirmed, and they land in 'Default Project' because OPIK_PROJECT_NAME is not reaching OpikTracer. Missing: Nova traces, Underdoc server traces (src/ has settings but no tracing code), all three in one named project from one post run."
+      "notes": "2026-12-20: passing. Project name `underdoc` set in .env.sample and in local .env / packages/nova/.env / packages/brown/.env. Fixes: Brown's OpikTracer and opik.configure get OPIK_PROJECT_NAME (traces no longer land in Default Project); Nova's configure_opik passes the project and its OpikTracer is tagged 'nova'; the root server gained src/utils/observability.py with spans on the prompt and the two tools, configured in `python -m src.server` only (tests stay offline). The three packages do not share a thread id: Brown generates a uuid per run and Nova uses the guideline id; the common link today is the project and the s3-006-run tag."
     },
     {
       "id": "s3-007",

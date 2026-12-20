@@ -127,7 +127,8 @@ The course asks for at least four. Every item has its feature id and evidence in
 | Code quality: ruff, pre-commit, Docker | `.pre-commit-config.yaml`, `Dockerfile` | done (s4-001) |
 | Human approval, workflow patterns, CAG | `src/tools/approval.py`, `src/prompts/post_angle_prompt.py` | built, manual run pending (s3-003) |
 | Third-party API | `src/tools/substack_draft.py` | done (s3-004) |
-| Observability, evals | none yet | planned (s3-006, s3-007) |
+| Observability (Opik) | `src/utils/observability.py`, Brown and Nova tracers | done (s3-006), one project `underdoc` |
+| Evals | `packages/brown` evals | planned (s3-007) |
 | Cloud deployment | `.github/workflows/deploy.yml`, `Dockerfile` | done (s4-003) |
 | MCP server auth | `src/server.py`, `docs/runbooks/cloud-run.md` | done (s4-002), Descope gate on Cloud Run |
 

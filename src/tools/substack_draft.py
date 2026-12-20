@@ -15,6 +15,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel
 
 from ..config.settings import settings
+from ..utils.observability import traced
 from ..utils.substack import (
     SubstackClient,
     SubstackError,
@@ -181,6 +182,7 @@ def safe_reason(error: Exception, session: SubstackSession | None = None) -> str
     return message
 
 
+@traced("create_substack_draft", span_type="tool")
 def create_substack_draft(
     title: Annotated[str, "The draft title."],
     body: Annotated[
