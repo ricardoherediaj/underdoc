@@ -41,7 +41,7 @@ flowchart LR
 
 I write The Underdoc, a newsletter about AI engineering, data and changing careers into tech. The posts have to sound like me, and a generic model does not sound like anyone. Underdoc is the writing system I built for myself, and it is also my capstone for the Agentic AI Engineering course (Part 4 certification).
 
-Today the server, the 42 voice resources, the approval prompt and the Substack draft tool are built and tested offline. Nobody has run a full post through the chain in an interactive client yet, and the Substack cookie has not been tried from the cloud. Evals, Opik tracing, Descope auth and the Cloud Run deployment are planned. The list with commands and evidence is in [feature_list.json](feature_list.json).
+The server, the 42 voice resources, the approval prompt, the Substack draft tool, Descope auth and the Cloud Run deployment are built and tested. Nobody has run a full post through the chain in an interactive client yet, and the Substack cookie has not been tried from the cloud. Evals and Opik tracing are planned. The list with commands and evidence is in [feature_list.json](feature_list.json).
 
 ## Architecture & System Design
 
@@ -113,7 +113,7 @@ underdoc/
 | Cursor MCP config | `.cursor/mcp.json` | done, runs `src.server` |
 | Settings read `ENV_FILE_PATH` | `src/config/settings.py` | done |
 | README template filled | this file | done, checked by `make cert-check` |
-| At least one meaningful tool | `src/tools/substack_draft.py` | built and tested offline, real draft pending (s3-004) |
+| At least one meaningful tool | `src/tools/substack_draft.py` | done (s3-004), a real Substack draft was created |
 | MCP prompt chaining tools with a human approval step | `src/prompts/post_angle_prompt.py`, `src/tools/approval.py` | built and tested, manual run pending (s3-003) |
 
 ### Custom
@@ -126,8 +126,10 @@ The course asks for at least four. Every item has its feature id and evidence in
 | Custom domain data | `voice/corpus/`, `voice/analysis/` | done (s3-002) |
 | Code quality: ruff, pre-commit, Docker | `.pre-commit-config.yaml`, `Dockerfile` | done (s4-001) |
 | Human approval, workflow patterns, CAG | `src/tools/approval.py`, `src/prompts/post_angle_prompt.py` | built, manual run pending (s3-003) |
-| Third-party API | `src/tools/substack_draft.py` | built, real draft pending (s3-004) |
-| Observability, evals, structured outputs | none yet | planned (s3-006, s3-007) |
+| Third-party API | `src/tools/substack_draft.py` | done (s3-004) |
+| Observability, evals | none yet | planned (s3-006, s3-007) |
+| Cloud deployment | `.github/workflows/deploy.yml`, `Dockerfile` | done (s4-003) |
+| MCP server auth | `src/server.py`, `docs/runbooks/cloud-run.md` | done (s4-002), Descope gate on Cloud Run |
 
 ## Setup Instructions
 
@@ -178,7 +180,24 @@ docker run --rm -p 8080:8080 -e PORT=8080 underdoc-mcp
 
 ## Connecting from an MCP Client
 
-The repo ships two configs: `.cursor/mcp.json` for Cursor and `.mcp.json` for Claude Code, which also starts Brown's server. Both run `uv run python -m src.server` over stdio with `ENV_FILE_PATH` pointing at the repo's `.env`. Copy the Cursor file if your client asks for JSON. Brown reads `packages/brown/configs/underdoc-luna.yaml` (GPT-6 Luna writes and edits); to fall back, set `CONFIG_FILE` in `.mcp.json` to `configs/underdoc-fallback.yaml` (DeepSeek V4 Pro) or `configs/underdoc-glm.yaml` and restart the server.
+The repo ships two configs: `.cursor/mcp.json` for Cursor and `.mcp.json` for Claude Code, which also starts Brown's server. Both run `uv run python -m src.server` over stdio with `ENV_FILE_PATH` pointing at the repo's `.env`. Copy the Cursor file if your client asks for JSON. The same config with absolute paths:
+
+```json
+{
+  "mcpServers": {
+    "underdoc": {
+      "command": "uv",
+      "args": ["run", "python", "-m", "src.server"],
+      "cwd": "/absolute/path/to/underdoc",
+      "env": {
+        "ENV_FILE_PATH": "/absolute/path/to/underdoc/.env"
+      }
+    }
+  }
+}
+```
+
+Brown reads `packages/brown/configs/underdoc-luna.yaml` (GPT-6 Luna writes and edits); to fall back, set `CONFIG_FILE` in `.mcp.json` to `configs/underdoc-fallback.yaml` (DeepSeek V4 Pro) or `configs/underdoc-glm.yaml` and restart the server.
 
 The prompt, the tools and their parameters are in [docs/mcp-api.md](docs/mcp-api.md). Start with `post_angle_and_structure`, which takes the post idea and stops for my approval before anything is written.
 
