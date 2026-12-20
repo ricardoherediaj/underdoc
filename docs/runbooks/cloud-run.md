@@ -112,7 +112,8 @@ Everything else gets 401.
 Descope setup (project `P3NOLdzc2L2cUR93vU4o73oLDEh2`):
 
 - MCP Server resource `RS3NOfqpq9dUrLSedyD5XeHUVNi25`, for uri `SERVER_URL/mcp`, with DCR enabled. It uses the `sign-in` flow (existing users only, no sign-up) and skips consent.
-- To add a new MCP client: connect it once (it registers and gets 401), find its client ID in the Descope console under the MCP Server's clients, add it to the `DESCOPE_ALLOWED_CLIENTS` repo variable, and re-run the deploy workflow.
+- To add a new MCP client: connect it once (it registers and gets 401), find its client ID in the Descope console under the MCP Server's clients (or `SearchMcpServerClients`), add it to the `DESCOPE_ALLOWED_CLIENTS` repo variable, and re-run the deploy workflow.
+- The MCP Server resource's Client Registration Flow (`dynamicRegistrationSettings.dynamicRegistration.flowId`) must be empty. Descope only accepts a management flow there; with the user `sign-in` flow set, DCR answers 403 `E102005` ("... is not a management flow") and clients such as Claude Code report "This service doesn't accept sign-ins from Claude Code". 2026-12-20: flowId cleared on the resource (version 2).
 
 To call it as the owner, exchange the test access key for a session JWT and send it as `Authorization: Bearer <jwt>`:
 
