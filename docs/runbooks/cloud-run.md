@@ -54,7 +54,7 @@ The workflow authenticates with WIF, configures Docker for `europe-west1-docker.
 
 1. Check the repo variables `DESCOPE_ALLOWED_SUBJECTS` (required: Descope user or access key IDs) and `DESCOPE_ALLOWED_CLIENTS` (OAuth client IDs of MCP clients such as Claude; empty rejects every MCP-client token).
 2. Deploy a candidate revision with `--no-traffic --tag c-<sha7>` and the Descope env (`DESCOPE_PROJECT_ID`, `DESCOPE_MCP_SERVER_ID`, `SERVER_URL`, both allowlists). Deploying never touches IAM.
-3. Run `scripts/check_descope_gate.sh` against the candidate's tag URL, with a Google ID token in `X-Serverless-Authorization`. Calls without a valid Descope token must get 401, and the OAuth metadata must advertise `SERVER_URL/mcp` and the Descope MCP Server issuer.
+3. Run `scripts/check_descope_gate.sh` against the candidate's tag URL, with a Google ID token in `X-Serverless-Authorization`. The token's audience is the service URL (`SERVER_URL`), not the tag URL: Cloud Run rejects a tag-URL audience with 401 at the IAM layer. Calls without a valid Descope token must get 401, and the OAuth metadata must advertise `SERVER_URL/mcp` and the Descope MCP Server issuer.
 4. Move 100% of traffic to the candidate, bind `allUsers` to `roles/run.invoker` (a no-op after the first deploy), and run the gate check again on the public URL. It waits up to 5 minutes while Cloud Run still answers 403 for a new binding.
 5. Remove the candidate tag. If a step fails after the traffic switch, the workflow removes `allUsers`, so the service goes private (an outage, never an exposure). A failure before the switch leaves the previous checked revision serving.
 
