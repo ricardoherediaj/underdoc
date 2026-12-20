@@ -24,7 +24,11 @@ def make_settings(**env_overrides) -> Settings:
 class OpenCodeGoModelTests(unittest.TestCase):
     def test_opencode_go_route_builds_chat_model_against_gateway(self) -> None:
         settings = make_settings(OPENCODE_API_KEY="test-key")
-        with patch("src.utils.llm_utils.settings", settings), patch("src.utils.llm_utils.init_chat_model") as init_mock:
+        with (
+            patch("src.utils.llm_utils.settings", settings),
+            patch("src.utils.llm_utils.is_opik_enabled", return_value=False),
+            patch("src.utils.llm_utils.init_chat_model") as init_mock,
+        ):
             model = get_chat_model(f"{OPENCODE_GO_PREFIX}deepseek-v4-pro")
 
         init_mock.assert_not_called()
@@ -45,7 +49,10 @@ class OpenCodeGoModelTests(unittest.TestCase):
         with patch.dict(os.environ, {"QUERY_GENERATION_MODEL": f"{OPENCODE_GO_PREFIX}deepseek-v4-pro"}, clear=True):
             settings = Settings(_env_file=None, OPENCODE_API_KEY="test-key")
 
-        with patch("src.utils.llm_utils.settings", settings):
+        with (
+            patch("src.utils.llm_utils.settings", settings),
+            patch("src.utils.llm_utils.is_opik_enabled", return_value=False),
+        ):
             model = get_chat_model(settings.query_generation_model)
 
         self.assertIsInstance(model, FunctionCallingChatOpenAI)
