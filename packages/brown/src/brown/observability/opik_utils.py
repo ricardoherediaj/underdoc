@@ -18,6 +18,7 @@ def configure() -> None:
                 use_local=False,
                 force=True,
                 automatic_approvals=True,
+                project_name=settings.OPIK_PROJECT_NAME,
             )
             logger.info("Opik configured successfully!")
         except Exception:

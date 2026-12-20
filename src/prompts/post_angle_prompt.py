@@ -13,6 +13,7 @@ argument intact. Options are therefore `bucket:<slug>` and `examples:<a,b>` word
 from pathlib import Path
 
 from ..resources import voice
+from ..utils.observability import traced
 
 BUCKET_STRUCTURES = {
     "builds": "build-story-structure.md",
@@ -55,6 +56,7 @@ def voice_context(root: Path, bucket: str, examples: list[str]) -> list[Path]:
     return files
 
 
+@traced("post_angle_and_structure", span_type="general")
 def post_angle_and_structure_prompt(request: str) -> str:
     """Walk an approved post idea through angle and structure, with Ricardo's approval before any writing."""
     idea, bucket, examples = parse_request(request)

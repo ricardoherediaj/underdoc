@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     opencode_api_key: SecretStr | None = Field(default=None, alias="OPENCODE_API_KEY", description="OpenCode Go key")
     opik_api_key: SecretStr | None = Field(default=None, alias="OPIK_API_KEY", description="Opik observability key")
     opik_workspace: str | None = Field(default=None, alias="OPIK_WORKSPACE", description="Opik workspace")
+    opik_project_name: str = Field(default="underdoc", alias="OPIK_PROJECT_NAME", description="Opik project the server traces to")
     underdoc_harness_path: str | None = Field(default=None, alias="UNDERDOC_HARNESS_PATH", description="Path to the voice rules")
 
     substack_publication_url: str | None = Field(default=None, alias="SUBSTACK_PUBLICATION_URL", description="Substack publication URL")
