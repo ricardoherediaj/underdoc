@@ -25,6 +25,8 @@ from mcp.shared.exceptions import MCPError
 from mcp_types.version import MODERN_PROTOCOL_VERSIONS
 from pydantic import BaseModel, Field, ValidationError
 
+from ..utils.observability import traced
+
 APPROVAL_REQUEST = "approval"
 
 
@@ -103,6 +105,7 @@ def is_modern(ctx: Context) -> bool:
     return request is not None and request.protocol_version in MODERN_PROTOCOL_VERSIONS
 
 
+@traced("approve_angle_and_structure", span_type="tool")
 async def approve_angle_and_structure(
     angle: str,
     structure: str,
