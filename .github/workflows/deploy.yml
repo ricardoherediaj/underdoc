@@ -122,7 +122,8 @@ jobs:
           workload_identity_provider: projects/213003370824/locations/global/workloadIdentityPools/github-actions-pool/providers/github-provider
           service_account: github-actions-deployer@nova-brown.iam.gserviceaccount.com
           token_format: id_token
-          id_token_audience: ${{ steps.deploy.outputs.candidate_url }}
+          # Cloud Run checks this audience against the service URL, not the tag URL.
+          id_token_audience: ${{ env.SERVER_URL }}
           id_token_include_email: true
 
       - name: 🔒 Check the candidate rejects calls without a valid Descope token
