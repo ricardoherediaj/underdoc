@@ -427,7 +427,7 @@
         "s0-003",
         "s0-004"
       ],
-      "notes": "Voice changes count only if they beat the baseline by more than the noise. FollowsGT is reported but does not decide (metric admission rule). S1.1 voice hardening still lives in the course repo agentic-ai-engineering-course/odd/tasks/s1-1-hardening.md. Open decision: writer model (GLM-5.3 vs DeepSeek V4 Pro), being measured 2026-10-24."
+      "notes": "Voice changes count only if they beat the baseline by more than the noise. FollowsGT is reported but does not decide (metric admission rule). S1.1 voice hardening still lives in the course repo agentic-ai-engineering-course/odd/tasks/s1-1-hardening.md. Status 2026-12-26: dataset, judges and runner are in evals/ with unit tests; voice_adherence failed its calibration (docs/build-log/0004-voice-judge-calibration.md). Pending: baseline and noise run."
     },
     {
       "id": "s3-008",

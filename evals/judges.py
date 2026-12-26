@@ -73,7 +73,7 @@ class BrownMetricJudge:
         # Research anchoring is meaningless against a placeholder dossier.
         return self.name != "user_intent" or sample.has_research
 
-    def _load(self) -> Any:
+    def load(self) -> Any:
         if self._metric is not None:
             return self._metric
         use_brown_config()
@@ -93,7 +93,7 @@ class BrownMetricJudge:
 
     def __call__(self, sample: Sample, draft: str) -> JudgeVerdict:
         results = asyncio.run(
-            self._load().ascore(
+            self.load().ascore(
                 output=draft,
                 input=sample.guideline,
                 context={"research": sample.research},
