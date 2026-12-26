@@ -17,6 +17,8 @@ from evals.dataset import REPO_ROOT, Sample
 
 BROWN_DIR = REPO_ROOT / "packages" / "brown"
 BROWN_METRICS = ("voice_adherence", "follows_gt", "user_intent")
+DEFAULT_BROWN_CONFIG = "configs/underdoc-gemini.yaml"
+# Not the writer of the default config: a model favors its own text.
 DEFAULT_JUDGE_MODEL = "opencode_go:gpt-6-luna"
 
 
@@ -44,9 +46,17 @@ def use_brown_config(config_file: str | os.PathLike[str] | None = None) -> None:
 
     Brown's default `CONFIG_FILE` is relative to `packages/brown`, so from the repo root it must be made absolute.
     """
-    config = config_file or os.environ.get("CONFIG_FILE") or "configs/underdoc-luna.yaml"
+    config = config_file or os.environ.get("CONFIG_FILE") or DEFAULT_BROWN_CONFIG
     path = BROWN_DIR / config if not os.path.isabs(config) else config
     os.environ["CONFIG_FILE"] = str(path)
+
+
+def writer_models(config_file: str | None = None) -> set[str]:
+    """Models that write or edit the draft in a Brown config."""
+    import yaml
+
+    nodes = yaml.safe_load((BROWN_DIR / (config_file or DEFAULT_BROWN_CONFIG)).read_text(encoding="utf-8"))["nodes"]
+    return {nodes[name]["model_id"] for name in ("write_article", "edit_article") if name in nodes}
 
 
 class BrownMetricJudge:

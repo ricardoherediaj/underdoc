@@ -10,6 +10,7 @@ instead of starting over. Delete the folder to rerun from scratch.
 """
 
 import argparse
+import json
 import statistics
 import sys
 from collections import defaultdict
@@ -19,10 +20,11 @@ from pydantic import BaseModel
 
 from evals.dataset import Sample, load_dataset
 from evals.generators import BrownGenerator, Generator, ground_truth_generator
-from evals.judges import BROWN_METRICS, DEFAULT_JUDGE_MODEL, Judge, JudgeVerdict, build_judges
+from evals.judges import BROWN_METRICS, DEFAULT_BROWN_CONFIG, DEFAULT_JUDGE_MODEL, Judge, JudgeVerdict, build_judges, writer_models
 
 DEFAULT_OUT = Path("outputs/evals")
 RESULT_FILE = "result.json"
+MANIFEST_FILE = "manifest.json"
 
 
 class SampleResult(BaseModel):
@@ -69,6 +71,8 @@ def run_eval(
     judge_model: str = "custom",
 ) -> RunResult:
     """Score every sample `repeats` times. With `out_dir`, cached drafts and verdicts are reused and new ones saved."""
+    if out_dir:
+        _check_manifest(out_dir, {"generator": generator_name, "judge_model": judge_model})
     results = []
     for repeat in range(1, repeats + 1):
         for sample in samples:
@@ -88,6 +92,18 @@ def run_eval(
     if out_dir:
         (out_dir / RESULT_FILE).write_text(run.model_dump_json(indent=2), encoding="utf-8")
     return run
+
+
+def _check_manifest(out_dir: Path, settings: dict[str, str]) -> None:
+    """Refuse to resume a run with other models: its cached drafts and verdicts would be reported under the new names."""
+    path = out_dir / MANIFEST_FILE
+    if path.exists():
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if saved != settings:
+            raise ValueError(f"{out_dir} was created with {saved}, not {settings}: use another --name or delete the folder")
+        return
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(settings, indent=2), encoding="utf-8")
 
 
 def _cached(path: Path | None, produce) -> str:
@@ -123,6 +139,11 @@ def compare(new: RunResult, baseline: RunResult, noise: RunResult | None = None)
 
     Noise comes from the dedicated noise run (5 posts x 5 runs) when given, else from the new run's own repeats.
     """
+    new_posts, base_posts = ({result.slug for result in run.results} for run in (new, baseline))
+    if new_posts != base_posts:
+        raise ValueError(f"the runs score different posts, so their means cannot be compared: {sorted(new_posts ^ base_posts)}")
+    if new.judge_model != baseline.judge_model:
+        raise ValueError(f"the runs use different judges: {new.judge_model} and {baseline.judge_model}")
     new_stats, base_stats = summarize(new), summarize(baseline)
     noise_stats = summarize(noise) if noise else new_stats
     comparisons = []
@@ -171,9 +192,10 @@ def main(argv: list[str] | None = None) -> int:
     run_p.add_argument("--split", choices=["few_shot", "validation", "test"], default="test")
     run_p.add_argument("--noise-subset", action="store_true", help="Only the 5 noise-subset posts.")
     run_p.add_argument("--include-reserved", action="store_true", help="Also score the 2 posts Brown uses as style examples.")
+    run_p.add_argument("--include-sealed", action="store_true", help="Also score the 10 sealed posts. Only for the final confirmation.")
     run_p.add_argument("--repeats", type=int, default=1)
     run_p.add_argument("--generator", choices=["brown", "ground-truth"], default="brown")
-    run_p.add_argument("--brown-config", default=None, help="Brown CONFIG_FILE, relative to packages/brown (default: underdoc-luna).")
+    run_p.add_argument("--brown-config", default=DEFAULT_BROWN_CONFIG, help="Brown CONFIG_FILE, relative to packages/brown.")
     run_p.add_argument("--judges", nargs="+", choices=BROWN_METRICS, default=list(BROWN_METRICS))
     run_p.add_argument("--judge-model", default=DEFAULT_JUDGE_MODEL)
     run_p.add_argument("--out", type=Path, default=DEFAULT_OUT)
@@ -189,7 +211,11 @@ def main(argv: list[str] | None = None) -> int:
         print(format_comparison(rows))
         return 0
 
-    samples = load_dataset(split=args.split, noise_subset=args.noise_subset, include_reserved=args.include_reserved)
+    if args.generator == "brown" and args.judge_model in writer_models(args.brown_config):
+        parser.error(f"{args.judge_model} writes the drafts in {args.brown_config}: choose another --judge-model")
+    samples = load_dataset(
+        split=args.split, noise_subset=args.noise_subset, include_reserved=args.include_reserved, include_sealed=args.include_sealed
+    )
     generator = BrownGenerator(args.brown_config) if args.generator == "brown" else ground_truth_generator
     run = run_eval(
         args.name,
@@ -198,7 +224,7 @@ def main(argv: list[str] | None = None) -> int:
         build_judges(args.judges, args.judge_model),
         repeats=args.repeats,
         out_dir=args.out / args.name,
-        generator_name=args.generator,
+        generator_name=f"brown:{args.brown_config}" if args.generator == "brown" else args.generator,
         judge_model=args.judge_model,
     )
     print(f"{len(samples)} samples x {args.repeats} repeats -> {args.out / args.name / RESULT_FILE}")
