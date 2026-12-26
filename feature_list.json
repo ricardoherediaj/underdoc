@@ -201,17 +201,20 @@
       "area": "nova",
       "title": "Nova process_local_build_tool",
       "user_visible_behavior": "Nova reads a repo's README, docs/build-log, git log and tree and produces research where every claim cites its source.",
-      "status": "not_started",
+      "status": "passing",
       "verification": [
         "Unit tests with a fixture repo: output cites a source for every claim",
         "Run against this repo: research.md contains no claim without a source"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-26 cd packages/nova && uv run --package nova pytest -q: 42 passed, 18 of them new in tests/test_local_build.py; a fixture repo's excerpts are compared with the exact lines they cite and no text is left without a source",
+        "2026-12-26 process_local_build then create_research_file through the FastMCP client, on this repo at d9256c8 with a throwaway Postgres 16 and a stand-in signed-in user: research.md has 182 excerpts, all 182 equal to their cited lines or commit, 0 without a source, 0 left out; a second run kept one row"
+      ],
       "certification": [],
       "depends_on": [
         "s0-002"
       ],
-      "notes": "Resolves assumption A1. Extends Nova with a new tool only. Claude Code sessions are not an input."
+      "notes": "Off until LOCAL_BUILD_ROOT is set. Like every Nova tool it needs a signed-in user (rate_limited reads the token). Resolves assumption A1. Extends Nova with a new tool only. Claude Code sessions are not an input."
     },
     {
       "id": "s2-002",
