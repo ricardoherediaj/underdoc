@@ -228,7 +228,8 @@ S1 stop rule: if the new voice does not beat the baseline by more than the noise
 | --- | --- |
 | 2026-10-30 (internal, soft) | S1 done well, one post published with the new voice, S0 started. |
 | November 2026 | S0, S2 to S4, then S5 (the post). Two posts published along the way. |
-| Before 2026-12-06 | Cloud deployment demonstrated on trial credits; certification submitted. |
+| Before 2026-12-06 | Cloud deployment demonstrated on trial credits. |
+| 2026-12-31 | Finish line of section 15 reached; certification submitted. |
 
 ## 9. Guardrails and known risks
 
@@ -277,3 +278,26 @@ Brand visual system and generated images (via codemarketers). X and LinkedIn der
 ## 14. Amendment 2026-10-24: layout
 
 The capstone FastMCP server moved from `packages/underdoc` to the repo root `src/` to match the course template (`uv run python -m src.server`). `packages/` now holds only Nova (`packages/nova`) and Brown (`packages/brown`). Wherever this plan says `packages/underdoc`, read root `src/`.
+
+## 15. Amendment 2026-12-26: the finish line
+
+Ricardo submits the certification when the system gives good results, not only when it runs. This section fixes what "good" means so the work can end. Target date: 2026-12-31.
+
+Submit when all 25 features pass and the three planned posts (s0-008, s2-002, s5-001) show this:
+
+| Measure | Starting point | Ready to submit |
+| --- | --- | --- |
+| Sections that survive Ricardo's edit | 1 of 5, on one post | At least half, across the three posts |
+| Ricardo's blind pick, new version against old | Never tested | The new version wins on at least 2 of 3 posts |
+| Invented facts about Ricardo | Not tracked across posts | Zero |
+| Editing time | Not tracked | 2 hours or less per post |
+
+If the third post misses the bar, Ricardo looks at what failed and decides between one more round and submitting with the honest numbers. Three posts show progress on real work; they do not prove it statistically.
+
+In scope, because each one changes what Brown reads and not its workflow:
+
+1. **Interview.** Before a draft, Ricardo answers a few short questions and his exact words go into the brief.
+2. **More examples, fewer rules.** Brown reads several posts of the same type as the draft and a shorter list of rules. This is the mechanism change that the S1 stop rule in section 8 already names.
+3. **Edits as examples.** Drafts and published versions are kept as pairs, and rewritten passages are shown to the writer.
+
+Out of scope until the certification is submitted: fine-tuning, Kanvas and autonomous agents, X and Instagram.
