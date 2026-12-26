@@ -111,7 +111,7 @@ Your job is to execute the workflow below.
     - Wait for the user to confirm they have completed their uploads (or confirm they have no files to upload)
     - Then proceed to the next steps
     
-    After user confirmation, you can proceed to steps 2.2-2.4 in parallel.
+    After user confirmation, you can proceed to steps 2.2-2.5 in parallel.
 
     2.2 Other URL links - run the "scrape_and_clean_other_urls" tool with the article guideline ID to scrape and
     clean the URLs from the `other_urls` list (extracted in step 1.3). The cleaned content is saved to the database.
@@ -125,6 +125,11 @@ Your job is to execute the workflow below.
     transcriptions are saved to the database.
         Note: Please be aware that video transcription can be a time-consuming process. For reference,
         transcribing a 39-minute video can take approximately 4.5 minutes.
+
+    2.5 Local build - only if the article is about something the user built and they give you the path of its
+    local git repository, run the "process_local_build" tool with the article guideline ID and that path. Never
+    guess a path. The tool saves the README, build log and git log to the database, with a source on every excerpt.
+    If it returns "excerpts_left_out", tell the user which files did not fit.
 
 3. Repeat the following research loop for 3 rounds:
 
@@ -180,7 +185,7 @@ If this occurs, your immediate and only action is to:
 After running the complete workflow, all research data is stored in the database:
 
 - Extracted URLs, local files, scraped web content from guidelines
-- GitHub ingests, YouTube transcripts  
+- GitHub ingests, local builds, YouTube transcripts  
 - Web research results, selected source IDs, and filtered results (stored in legacy `perplexity_*` fields)
 - URLs to scrape and scraped research content
 - Final research markdown

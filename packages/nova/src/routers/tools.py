@@ -10,6 +10,7 @@ from ..tools import (
     extract_guidelines_urls_tool,
     generate_next_queries_tool,
     process_github_urls_tool,
+    process_local_build_tool,
     run_perplexity_research_tool,
     run_web_research_tool,
     scrape_and_clean_other_urls_tool,
@@ -121,6 +122,37 @@ def register_mcp_tools(mcp: FastMCP) -> None:
         update_opik_thread_id(article_guideline_id)
 
         result = await process_github_urls_tool(article_guideline_id)
+        return result
+
+    @mcp.tool()
+    @opik.track(type="tool")
+    @rate_limited
+    async def process_local_build(article_guideline_id: str, repo_path: str) -> Dict[str, Any]:
+        """
+        Read a local git repository as research for an article about building it.
+
+        Copies the README, docs/build-log/ and the git log at the current commit (or the
+        file tree when the repository has neither document) and saves them to the database.
+        Every excerpt cites its file and lines, or its commit. Uncommitted and untracked
+        files are never read. Works only when LOCAL_BUILD_ROOT is set on the server and
+        the repository is inside that folder.
+
+        Args:
+            article_guideline_id: UUID of the article guideline in the database
+            repo_path: Absolute path to the root folder of the repository
+
+        Returns:
+            Dict[str, Any]: Dictionary containing:
+                - status: Operation status ("success")
+                - repo: Name of the repository
+                - excerpts_saved: Number of excerpts saved, each with its source
+                - excerpts_left_out: Excerpts dropped for length, counted per file
+                - message: Human-readable success message with processing results
+        """
+
+        update_opik_thread_id(article_guideline_id)
+
+        result = await process_local_build_tool(article_guideline_id, repo_path)
         return result
 
     @mcp.tool()

@@ -1,9 +1,10 @@
 """Server configuration settings."""
 
 import logging
+from pathlib import Path
 from typing import Any, Dict, Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
@@ -118,12 +119,25 @@ class Settings(BaseSettings):
     db_pass: SecretStr | None = Field(default=None, alias="DB_PASS", description="Database password for Cloud SQL")
     db_name: str = Field(default="nova_research", alias="DB_NAME", description="Database name for Cloud SQL")
 
+    # Local build reader. Off by default: a public server must never read its own disk for a caller.
+    local_build_root: Path | None = Field(
+        default=None,
+        alias="LOCAL_BUILD_ROOT",
+        description="Folder whose git repositories process_local_build may read (unset = tool disabled)",
+    )
+
     # Rate limiting settings
     monthly_tool_call_limit: int = Field(
         default=100,
         alias="MONTHLY_TOOL_CALL_LIMIT",
         description="Maximum MCP tool calls per user per month (0 = unlimited)",
     )
+
+    @field_validator("local_build_root", mode="before")
+    @classmethod
+    def _empty_root_is_off(cls, value: Any) -> Any:
+        # Path("") is the current folder, so an empty variable would switch the reader on.
+        return value or None
 
     @property
     def is_cloud_sql(self) -> bool:
