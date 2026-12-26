@@ -6,6 +6,10 @@ yet. Nothing is styled by hand. `scripts/diagram.py` renders a JSON spec to an
 HTML/CSS page and screenshots it at the exact canvas size with headless Chrome, so a
 diagram is data you can review, diff and edit like code.
 
+The one exception is the picture at the top of the README,
+[docs/assets/underdoc-system.png](assets/underdoc-system.png): white on black, drawn
+outside this repo and not generated from a spec.
+
 The reference spec is [specs/underdoc-architecture.json](../specs/underdoc-architecture.json);
 it produces [docs/assets/underdoc-architecture.html](assets/underdoc-architecture.html)
 and its PNG. [docs/assets/underdoc-architecture.svg](assets/underdoc-architecture.svg)

@@ -1,190 +1,314 @@
 <div align="center">
 
-<img src="docs/assets/underdoc-header.png" alt="the underdoc." width="520">
+<picture>
+<source media="(prefers-color-scheme: dark)" srcset="docs/assets/underdoc-wordmark-dark.png">
+<img src="docs/assets/underdoc-wordmark-light.png" alt="the underdoc." width="400">
+</picture>
 
-Turns an approved post idea into a Substack draft in my voice that invents nothing.
+<h3>From a rough idea to a Substack draft</h3>
 
-[![CI](https://img.shields.io/github/actions/workflow/status/ricardoherediaj/underdoc/ci.yml?branch=main&style=flat-square&color=black)](https://github.com/ricardoherediaj/underdoc/actions/workflows/ci.yml)
-![Python 3.14](https://img.shields.io/badge/python-3.14-black?style=flat-square)
-[![License: MIT](https://img.shields.io/badge/license-MIT-black?style=flat-square)](LICENSE)
+<p>A writing system that interviews me, waits for my approval, and writes from my own words.<br>It creates the draft. Only I can publish it.</p>
+
+<p>
+<a href="https://github.com/ricardoherediaj/underdoc/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ricardoherediaj/underdoc/ci.yml?branch=main&style=flat-square&label=CI&color=black" alt="CI status"></a>
+<a href="https://github.com/ricardoherediaj/underdoc/actions/workflows/deploy.yml"><img src="https://img.shields.io/github/actions/workflow/status/ricardoherediaj/underdoc/deploy.yml?branch=main&style=flat-square&label=deploy&color=black" alt="Deploy status"></a>
+<img src="https://img.shields.io/badge/python-3.14-black?style=flat-square" alt="Python 3.14">
+<a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-black?style=flat-square" alt="MIT license"></a>
+</p>
+
+<p>
+<a href="#quickstart"><b>Quickstart</b></a> ·
+<a href="#how-it-works"><b>How it works</b></a> ·
+<a href="#architecture--system-design"><b>Architecture</b></a> ·
+<a href="docs/mcp-api.md"><b>MCP API</b></a> ·
+<a href="https://ricardoheredia.substack.com"><b>The newsletter</b></a>
+</p>
+
+<img src="docs/assets/underdoc-system.png" alt="How an idea becomes a post, in seven steps: my idea, Nova researches, the server sends a proposal, I approve it, Brown writes, the server creates the Substack draft, I publish." width="720">
 
 </div>
-
-```mermaid
-flowchart LR
-    idea[Idea I approved] --> nova[Nova<br/>research.md<br/>one source per claim]
-    nova --> proposal[Angle and structure]
-    proposal --> approve{I approve<br/>MCP elicitation}
-    approve -- revise --> proposal
-    approve -- approved --> brown[Brown<br/>writes and reviews]
-    voice[Voice rules and gates] -.-> brown
-    brown --> draft[Substack draft]
-    draft --> publish[I publish by hand]
-```
-
-## How it works
-
-1. `post_angle_and_structure` loads the voice rules and the bucket's structure reference into the client LLM and starts the chain.
-2. `interview_author` takes what my note already says and asks me, through MCP elicitation, only for what is missing: at most three questions. My answers are saved word for word.
-3. The client LLM proposes an angle and a structure from my answers, and `approve_angle_and_structure` sends them to me the same way. Only `approved` lets the chain continue.
-4. `write_brief` fills Brown's brief with the approved structure and my saved answers, which the client LLM cannot rewrite.
-5. Brown writes the draft with the voice rules, and the gates in `voice/checks/check.py` check it: eight deterministic rules, stdlib only.
-6. `create_substack_draft` uploads every image the body references and creates the draft. There is no publish method.
-
-## What it does
-
-- I pick the idea and write the brief: the angle, the structure and the sources.
-- Nova researches it and writes `research.md`, with a source for every claim.
-- I approve the angle and the structure in my MCP client before a paragraph exists.
-- Brown writes and reviews the draft against the voice rules in `voice/`.
-- The server uploads the images and creates the Substack draft. Publishing stays manual.
 
 ## Project Overview
 
-I write The Underdoc, a newsletter about AI engineering, data and changing careers into tech. The posts have to sound like me, and a generic model does not sound like anyone. Underdoc is the writing system I built for myself, and it is also my capstone for the Agentic AI Engineering course (Part 4 certification).
+I write [The Underdoc](https://ricardoheredia.substack.com), a newsletter about AI engineering, data and changing careers into tech. When I asked a model for a draft, it filled the gaps with things that never happened to me, in a voice that was not mine.
 
-The server, the 42 voice resources, the approval prompt, the Substack draft tool, Descope auth and the Cloud Run deployment are built and tested. Nobody has run a full post through the chain in an interactive client yet, and the Substack cookie has not been tried from the cloud. Evals and Opik tracing are planned. The list with commands and evidence is in [feature_list.json](feature_list.json).
+Underdoc is what I built to fix that. It asks me for the story, the mistake and the opinion behind a post, and keeps my answers word for word. Agents handle the research, the drafting and the upload. I keep the two decisions that matter: what the post argues, and whether it goes out.
 
-## Architecture & System Design
-
-Underdoc is three agent systems and one shared source of truth for the voice. The diagram style, its spec format and the command that regenerates the architecture image are in [docs/diagrams.md](docs/diagrams.md).
-
-<div align="center">
-
-<img src="docs/assets/underdoc-architecture.png" alt="The architecture of the Underdoc writing system" width="900">
-
-</div>
-
-The seven numbered steps in the diagram are the path the prose below describes: I write the brief, Nova researches it, the server proposes an angle and a structure, I approve them, Brown writes and reviews, the server creates the draft, and I publish by hand.
-
-Nova (`packages/nova`) is the research agent, a FastMCP server imported from the course with git subtree. Its loop lives in `packages/nova/src/tools`: it turns a topic into search queries, runs web and Perplexity research, scrapes and cleans the sources, selects what to keep, processes GitHub repositories and YouTube transcripts, extracts the guideline URLs and writes `research.md`. Routers split tools, resources, prompts, downloads and UI routes. Research state is stored in Postgres through SQLAlchemy and Alembic, and the server supports Descope auth and Docker for deployment. I extend Nova and never rewrite it: `process_local_build` is a new tool that copies a local repo's README, its `docs/build-log/` and its git log (or its file tree when it has no docs) into the research, and every excerpt cites its file and lines or its commit. It reads committed files only and stays off until `LOCAL_BUILD_ROOT` is set, so a public server never reads its own disk.
-
-Brown (`packages/brown`) is the writing workflow, a LangGraph system also imported with git subtree. Its graphs are `generate_article`, `edit_article` and `edit_selected_text`, and nodes such as the writer, the reviewer and the media generator form an evaluator-optimizer loop. `brown.mcp.server` exposes the same workflows over MCP. Brown reads its profile and its slop gate from `voice/`, so the canonical voice is an input, not a copy.
-
-The Underdoc server (root `src/`) is the capstone FastMCP server and the part that ties the other two together. `src/server.py` builds the app, resolves transport, host and port from flags, environment and defaults, and registers three routers: resources, prompts and tools. The resources router turns every voice file into a `FileResource` and adds a `voice://corpus` index. The prompts router registers `post_angle_and_structure`. The tools router registers `interview_author`, `approve_angle_and_structure`, `write_brief` and `create_substack_draft`. `src/config/settings.py` is pydantic-settings reading `ENV_FILE_PATH`, with the API keys and the Substack cookie held as `SecretStr`.
-
-`voice/` is the single source of truth for how the posts sound: `SKILL.md`, 13 reference files, the 26-post corpus, the brief template and `checks/check.py`, a stdlib-only gate suite with eight gates. Everything that writes, reviews or judges a draft reads from here.
-
-The design choice is the same everywhere. I stay on the two decisions that matter, what the post argues and whether it goes out, and the machines handle everything between them under rules that can be checked.
-
-## Project Structure
-
-```
-underdoc/
-├── src/                    # FastMCP server: server, routers, tools, prompts, resources
-├── packages/               # nova research agent and brown writing workflow (git subtrees)
-├── voice/                  # skill rules, gates and brief template
-├── docs/                   # capstone plan, ADRs, harness notes, MCP API
-├── tests/ scripts/         # pytest suite and harness checks
-├── .github/ .cursor/       # CI and the MCP client config
-├── feature_list.json       # features, verification and evidence
-├── Dockerfile init.sh      # container image and baseline script
-└── Makefile                # `make help` lists every command
-```
-
-## Stack
-
-| Layer | What it is |
-| --- | --- |
-| FastMCP | The `src/` server: the voice resources, the prompt and the tools. |
-| LangGraph | Brown's writing workflow: generate, edit and selected-text graphs. |
-| uv and Python 3.14 | One workspace, one lockfile, Python 3.14.0 from `.python-version`. |
-| Postgres | Nova's research state, through SQLAlchemy and Alembic. |
-| ruff, pre-commit, Docker | Lint, format and the container image. CI runs ruff. |
-| Voice gate suite | `voice/checks/check.py`, eight deterministic checks, stdlib only. |
-| MCP client | Cursor or Claude Code, from the configs in the repo. |
+It is also my capstone for the Agentic AI Engineering course.
 
 ## Features
 
-- Research: [packages/nova](packages/nova) turns the brief into `research.md` with a source per claim.
-- Writing: [packages/brown](packages/brown) writes, reviews and edits the draft with the voice rules.
-- Gates: [voice/checks/check.py](voice/checks/check.py) runs the eight deterministic checks on a draft.
-- Server: [src/server.py](src/server.py) serves the prompt, the tools and the 42 resources over stdio or HTTP.
-- Interview: [src/tools/interview.py](src/tools/interview.py) collects my words and writes the brief from them.
-- Approval: [src/tools/approval.py](src/tools/approval.py) asks me to approve the angle and structure.
-- Substack: [src/tools/substack_draft.py](src/tools/substack_draft.py) uploads images and creates a draft, never a post.
+| Feature | What you get |
+| --- | --- |
+| **An interview first** | At most three questions. My answers go into the brief as I typed them. The model never retypes them. |
+| **Approval before writing** | The server asks me, not the model. If my client cannot show the question, the chain stops. |
+| **Research with sources** | Nova reads the web, GitHub, YouTube or a local repo, and files each passage under where it came from. |
+| **A writer with a reviewer** | Brown drafts, reviews and edits in a loop, up to three rounds. |
+| **Voice rules as code** | Eight checks in plain Python, with no model involved, built from my 26 published posts. |
+| **Drafts only** | The server uploads the images and creates the draft. It has no way to publish. |
 
-### Mandatory
+## How it works
 
-| Item | Where | State |
-| --- | --- | --- |
-| FastMCP Python server | `src/server.py` | done |
-| Organized `src/` layout explained in the README | this file, Project Structure | done |
-| Public GitHub repository | `ricardoherediaj/underdoc` | done |
-| uv project on Python 3.14 | `.python-version` | done, 3.14.0 |
-| `.env.sample` with no secrets | `.env.sample` | done |
-| Cursor MCP config | `.cursor/mcp.json` | done, runs `src.server` |
-| Settings read `ENV_FILE_PATH` | `src/config/settings.py` | done |
-| README template filled | this file | done, checked by `make cert-check` |
-| At least one meaningful tool | `src/tools/substack_draft.py` | done (s3-004), a real Substack draft was created |
-| MCP prompt chaining tools with a human approval step | `src/prompts/post_angle_prompt.py`, `src/tools/approval.py` | built and tested, manual run pending (s3-003) |
+You talk to it from an MCP client such as Claude Code. One prompt starts the whole chain:
 
-### Custom
+```text
+/mcp__underdoc__post_angle_and_structure bucket:builds Why approval belongs in the server
+```
 
-The course asks for at least four. Every item has its feature id and evidence in [feature_list.json](feature_list.json).
+After the interview, the server shows me an angle and a structure. If I ask for changes, the next version comes back as a diff. This is the server's own output for an example post:
 
-| Feature | Where | State |
-| --- | --- | --- |
-| MCP resources | `src/resources/voice.py` | done (s3-002) |
-| Custom domain data | `voice/corpus/`, `voice/analysis/` | done (s3-002) |
-| Code quality: ruff, pre-commit, Docker | `.pre-commit-config.yaml`, `Dockerfile` | done (s4-001) |
-| Human approval, workflow patterns, CAG | `src/tools/approval.py`, `src/prompts/post_angle_prompt.py` | built, manual run pending (s3-003) |
-| Third-party API | `src/tools/substack_draft.py` | done (s3-004) |
-| Observability (Opik) | `src/utils/observability.py`, Brown and Nova tracers | done (s3-006), one project `underdoc` |
-| Evals | `packages/brown` evals | planned (s3-007) |
-| Cloud deployment | `.github/workflows/deploy.yml`, `Dockerfile` | done (s4-003) |
-| MCP server auth | `src/server.py`, `docs/runbooks/cloud-run.md` | done (s4-002), Descope gate on Cloud Run |
+```diff
+Approve the revised angle and structure before writing?
 
-## Setup Instructions
+--- previous proposal
++++ revised proposal
+@@ -2,6 +2,6 @@
+ An approval step belongs in a tool, not in the prompt.
 
-You need git, [uv](https://docs.astral.sh/uv/) and GNU Make. uv installs Python 3.14 from `.python-version` when the machine does not have it. Node is needed only for `make inspect`. This is a uv workspace, so `uv sync --all-packages` installs the root server and both packages.
+ Structure:
+-1. What MCP elicitation is
+-2. How my server uses it
++1. The day the approval always failed
++2. How my server asks me now
+ 3. What to copy
+```
+
+Once I approve, the server writes the brief, Brown writes the post, and the draft appears in Substack with its images. If Substack rejects the call, I get an HTML file I can paste in by hand.
+
+## Stack
+
+| Tool | What it does here |
+| --- | --- |
+| [FastMCP](https://gofastmcp.com) | Runs the three MCP servers: Underdoc, Nova and Brown |
+| [LangGraph](https://www.langchain.com/langgraph) | Brown's write, review and edit loop |
+| [Gemini 3.7 Flash](https://ai.google.dev/gemini-api/docs) | Writes and reviews in Brown, picks and cleans sources in Nova |
+| [Claude](https://claude.com/product/claude-code) | Claude Code drives the chain, and Claude Opus 5.5 judges whether a text sounds like me |
+| [Perplexity](https://docs.perplexity.ai) and [Firecrawl](https://www.firecrawl.dev) | Nova's web search and page scraping |
+| [Postgres](https://www.postgresql.org) and [Neon](https://neon.com) | Nova's research state, in Docker locally and on Neon in the cloud |
+| [Opik](https://github.com/comet-ml/opik) | Traces from the three systems in one project |
+| [Cloud Run](https://cloud.google.com/run) | Hosts the Underdoc server, deployed by GitHub Actions |
+| [Descope](https://www.descope.com) | Login for the hosted server |
+| [uv](https://docs.astral.sh/uv/), [ruff](https://docs.astral.sh/ruff/) and pytest | One workspace and lockfile, linting and tests |
+
+## Quickstart
+
+You need git and [uv](https://docs.astral.sh/uv/getting-started/installation/), plus [Claude Code](https://claude.com/product/claude-code) for steps 2 and 3. No other API key is needed until Brown writes.
 
 ```bash
 git clone https://github.com/ricardoherediaj/underdoc.git
 cd underdoc
 uv sync --all-packages
-cp .env.sample .env   # then fill in the values
-./init.sh
-make help
 ```
 
-`./init.sh` runs the baseline: the feature-list check, ruff, the root tests, Nova, the voice gate tests, Brown and the certification report. `./init.sh --quick` skips the sync.
-
-## Environment Variables
-
-`.env.sample` documents the variables and holds fake values only. Copy it to `.env`, which is gitignored, and fill in the real ones.
-
-| Variable | Required | What it is |
-| --- | --- | --- |
-| `ENV_FILE_PATH` | yes | Path to the env file the settings load. Both MCP configs set it. |
-| `UNDERDOC_HARNESS_PATH` | yes | Absolute path to `voice/`. `init.sh` sets it to `./voice` when unset. |
-| `OPENCODE_API_KEY` | yes | OpenCode Go key for Brown's writer, reviewer and judges. |
-| `SUBSTACK_PUBLICATION_URL` | no | Publication URL, needed only by the draft tool. |
-| `SUBSTACK_SESSION_TOKEN` | no | Substack session cookie, needed only by the draft tool. |
-| `SUBSTACK_USER_ID` | no | Numeric Substack user id, same purpose. |
-| `OPIK_API_KEY`, `OPIK_WORKSPACE` | no | Opik tracing and evals. |
-
-Nova keeps its own `.env.example` for running it standalone, with its model and search providers and Postgres. Never commit a real key.
-
-## Running the Server
+**1. Run the voice checks on a real post.** They are strict enough to fail one I already published:
 
 ```bash
-uv run python -m src.server                          # stdio, the default
-uv run python -m src.server --transport http         # HTTP on http://127.0.0.1:8000
-make run                                             # the stdio start, needs a local .env
-make inspect                                         # open it in the MCP Inspector
+python3 voice/checks/check.py voice/corpus/2026-08-17-a-greek-god-and-two-cetaceans-to.md
 ```
 
-Transport, host and port come from flags, then environment, then defaults: `UNDERDOC_TRANSPORT` (default `stdio`), `UNDERDOC_HOST` (default `127.0.0.1`) and `UNDERDOC_PORT`, falling back to `PORT`, default `8000`. Over stdio the server prints the FastMCP banner and exits cleanly on EOF. The Docker image serves HTTP on `0.0.0.0` and takes the port from `PORT`, so the same image runs on Cloud Run or any Docker host.
+```text
+  PASS  G-01  word_count        1103 words
+  PASS  G-02  sections          5 headings
+  PASS  G-03  signoff           'Till next time, Ricardo.'
+  PASS  G-04  i_we_ratio        I 23.6/1k vs we 0.0/1k
+  FAIL  G-05  slop_blacklist    L89 crucial; L61 harness; L102 harness
+  PASS  G-06  standalone        stands alone
+  INFO  G-07  image_slots       5 image slots
+  FAIL  G-08  frontmatter       missing: bucket, status
+```
+
+**2. Open the repo in Claude Code.** It reads `.mcp.json` and offers to start the Underdoc and Brown servers.
+
+```bash
+claude
+```
+
+**3. Start a post.** The server interviews you, then asks you to approve the angle and the structure:
+
+```text
+/mcp__underdoc__post_angle_and_structure bucket:builds your idea here
+```
+
+To write the draft, Brown needs [access to Gemini](#setup-instructions), and those calls are billed. The voice rules and the example posts are mine, so replace the contents of `voice/` with yours if you fork it.
+
+## Status
+
+The server, the interview, the approval, the draft tool, the traces, the login and the deployment are built and tested. This is what is not finished:
+
+| Area | Where it stands |
+| --- | --- |
+| **Sounding like me** | Not there yet. A judge that compares two texts found mine in 26 of 26 pairs: 21 against bland AI rewrites and 5 against Brown's drafts. So the judge works, and Brown is still easy to spot. [How I tested it](docs/build-log/0004-voice-judge-calibration.md) |
+| **A full run** | No published post has gone through the whole chain in this repo. My own interactive approval run is still pending. |
+| **Research** | Nova can read a local repo and cite the source of every excerpt, but no post uses its research yet. The Neon database is set up and empty. |
+| **The hosted server** | Live, and open only to accounts and clients I allow. It has no Substack session, so drafts are created from my laptop. |
+| **Evals** | The dataset, the judges and the runner exist. The full baseline has not been run. |
+
+Every feature, with the commands that prove it, is in [feature_list.json](feature_list.json).
+
+## Architecture & System Design
+
+Three agent systems share one source of truth for the voice. The picture at the top shows the path. This section explains who owns what and why.
+
+### The Underdoc server
+
+[`src/`](src) is the part I built for this project: a FastMCP server with one prompt, four tools and 42 resources. It makes no model calls of its own. The model in your MCP client does the thinking, and the server gives it one step at a time.
+
+- **Interview.** `interview_author` quotes what my note already says and asks for the rest. A quote that is not in the note is refused.
+- **Approval.** `approve_angle_and_structure` uses MCP elicitation, so the question goes to the person and the model cannot approve its own proposal. It returns `approved`, `revise`, `cancelled` or `unsupported`, and only the first one leads to writing.
+- **Brief.** `write_brief` copies my answers from disk. They are not parameters, so the model never retypes them.
+- **Draft.** `create_substack_draft` can reach two Substack endpoints, image upload and draft creation. Every other endpoint is blocked in the client. [Why I wrote it instead of using an existing server](docs/build-log/0002-substack-integration.md)
+
+<img src="docs/assets/cloud-run-revisions.png" alt="The Underdoc server in Google Cloud Run, with its revisions and the latest one deployed by GitHub Actions" width="800">
+
+The hosted server on Cloud Run. GitHub Actions deploys each revision.
+
+### Nova, the researcher
+
+[`packages/nova`](packages/nova) turns a topic into queries, searches, scrapes, keeps the useful sources and builds `research.md`. It runs as its own server, with its state in Postgres, and the prompt calls it only when I ask for research. I added a tool that reads a local git repo and cites the file and lines, or the commit, behind every excerpt. It reads committed files only and stays off until `LOCAL_BUILD_ROOT` is set, so a public server never reads its own disk.
+
+### Brown, the writer
+
+[`packages/brown`](packages/brown) is an evaluator-optimizer loop in LangGraph. A writer drafts, a reviewer lists what breaks the rules, and the writer edits, up to three times or until there is nothing left to fix. It refuses to start while the brief has no story, number, mistake and stance. The slop check runs inside the loop, so a banned phrase counts as a review comment. The other seven checks run from the command line.
+
+<img src="docs/assets/opik-brown-run.png" alt="A Brown run in Opik: the draft, then three rounds of reviews and edits, each with its time, cost and tokens" width="800">
+
+One run in Opik: the draft took 50 seconds, and three rounds of review and edits took 160. The whole run cost $0.24.
+
+### The voice
+
+[`voice/`](voice) holds the rules, the 26 posts they were measured from, the brief template and the checks. The server exposes them as MCP resources. Brown's profiles are generated from them, and a test fails if the copies drift.
+
+### Design choices
+
+- **Put the approval in a tool.** If the question lives in the prompt, the model can answer it for me. Through elicitation, the answer has to come from me.
+- **Fail closed.** On Cloud Run the server refuses to start without its login settings, and a new revision gets traffic only after it rejects calls without a valid token.
+- **Test the judge first.** My first voice judge gave my writing 0.82 and a bland rewrite 0.81, so its score no longer decides anything.
+- **Keep the course code comparable.** Nova and Brown came from the course through git subtree. I extend them with new tools and inputs and leave their workflows alone.
+
+The decisions behind this are in [docs/build-log](docs/build-log), and the bugs, each with a regression test, are in [docs/incidents.md](docs/incidents.md).
+
+## Project Structure
+
+```text
+underdoc/
+├── src/                 # the Underdoc MCP server
+│   ├── server.py        # transport, login, startup
+│   ├── routers/         # registers prompts, tools and resources
+│   ├── prompts/         # the prompt that starts a post
+│   ├── tools/           # interview, approval, brief, Substack draft
+│   ├── resources/       # voice/ served as MCP resources
+│   ├── utils/           # Substack client, Opik tracing
+│   └── config/          # settings
+├── packages/
+│   ├── nova/            # research agent
+│   └── brown/           # writing workflow
+├── voice/               # rules, 26 posts, brief template, eight checks
+├── evals/               # dataset, judges, calibration
+├── docs/                # MCP API, decisions, incidents, runbooks
+├── tests/  scripts/     # test suite and repo checks
+└── .github/workflows/   # CI and deploy
+```
+
+## Reference
+
+### Setup Instructions
+
+The [Quickstart](#quickstart) is enough to run the server. Add these when you need them.
+
+**Brown, to write drafts.** Create `packages/brown/.env` with a [Gemini API key](https://aistudio.google.com/apikey):
+
+```bash
+GOOGLE_API_KEY=your-key
+```
+
+Or call Gemini through Vertex AI, which is how I run it. Sign in with `gcloud auth application-default login` and use this instead:
+
+```bash
+GOOGLE_GENAI_USE_VERTEXAI=true
+GOOGLE_CLOUD_PROJECT=your-project-id
+```
+
+**The Underdoc server, to create Substack drafts or send traces.** Copy the sample file. Then set `UNDERDOC_HARNESS_PATH` to your own `voice/` folder or delete that line, because the server does not start with the sample path.
+
+```bash
+cp .env.sample .env
+```
+
+**Nova, to research.** It has its own keys, database and Docker setup, described in [packages/nova/README.md](packages/nova/README.md).
+
+**Check everything.** `./init.sh` syncs the workspace, then runs the linter and every test suite. `make help` lists the shortcuts.
+
+### Environment Variables
+
+Real values go in `.env` files, which git ignores.
+
+<details>
+<summary><b>All variables</b></summary>
+
+<br>
+
+**Underdoc server**, in `.env`. None is needed to start it.
+
+| Variable | Needed for | What it is |
+| --- | --- | --- |
+| `ENV_FILE_PATH` | optional | Env file to load. Defaults to `.env`. |
+| `UNDERDOC_HARNESS_PATH` | optional | Path to the voice folder. Defaults to `voice/` in the repo. |
+| `SUBSTACK_PUBLICATION_URL` | drafts | URL of your publication. |
+| `SUBSTACK_USER_ID` | drafts | Your numeric Substack user id. |
+| `SUBSTACK_SESSION_TOKEN` | drafts, without Chrome | Session cookie. By default the server reads it from your local Chrome profile. |
+| `SUBSTACK_CHROME_COOKIE` | optional | Set to `false` to never read Chrome. |
+| `OPIK_API_KEY`, `OPIK_WORKSPACE` | traces | Tracing is off unless both are set. |
+| `OPIK_PROJECT_NAME` | optional | Defaults to `underdoc`. |
+| `DESCOPE_*`, `SERVER_URL` | hosting | Login for a public server. See the [Cloud Run runbook](docs/runbooks/cloud-run.md). |
+
+**Brown**, in `packages/brown/.env`
+
+| Variable | Needed for | What it is |
+| --- | --- | --- |
+| `GOOGLE_API_KEY` | writing | Gemini API key. Not needed with Vertex AI. |
+| `GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_CLOUD_PROJECT` | writing with Vertex AI | Use your Google Cloud login instead of a key. |
+| `OPENCODE_API_KEY` | other models | Only for the configs that use OpenCode Go. |
+| `OPIK_ENABLED`, `OPIK_API_KEY`, `OPIK_WORKSPACE`, `OPIK_PROJECT_NAME` | traces | Set `OPIK_ENABLED=true` and the project to `underdoc` to see everything together. |
+
+`.mcp.json` already sets `CONFIG_FILE` and `UNDERDOC_HARNESS_PATH` for Brown. To use another model, point `CONFIG_FILE` at a different file in [packages/brown/configs](packages/brown/configs).
+
+**Nova** lists its variables in [packages/nova/.env.example](packages/nova/.env.example).
+
+</details>
+
+### Running the Server
+
+```bash
+uv run python -m src.server                     # stdio, the default
+uv run python -m src.server --transport http    # http://127.0.0.1:8000/mcp
+```
+
+<details>
+<summary><b>Docker, ports and the MCP Inspector</b></summary>
+
+<br>
+
+The image listens on all interfaces, and the server refuses to do that without a login. For a local try, allow it and publish the port on your machine only:
 
 ```bash
 docker build -t underdoc-mcp .
-docker run --rm -p 8080:8080 -e PORT=8080 underdoc-mcp
+docker run --rm -p 127.0.0.1:8000:8000 -e UNDERDOC_ALLOW_UNAUTHENTICATED=true underdoc-mcp
 ```
 
-## Connecting from an MCP Client
+Transport, host and port come from flags, then `UNDERDOC_TRANSPORT`, `UNDERDOC_HOST` and `UNDERDOC_PORT` (or `PORT`), then the defaults.
 
-The repo ships two configs: `.cursor/mcp.json` for Cursor and `.mcp.json` for Claude Code, which also starts Brown's server. Both run `uv run python -m src.server` over stdio with `ENV_FILE_PATH` pointing at the repo's `.env`. Copy the Cursor file if your client asks for JSON. The same config with absolute paths:
+`make inspect` opens the server in the MCP Inspector. It needs Node and a `.env` file.
+
+</details>
+
+### Connecting from an MCP Client
+
+Claude Code reads [`.mcp.json`](.mcp.json), which starts Underdoc and Brown. Cursor reads [`.cursor/mcp.json`](.cursor/mcp.json), which starts Underdoc. The client must support MCP elicitation for the interview and the approval.
+
+<details>
+<summary><b>Config for any other client</b></summary>
+
+<br>
 
 ```json
 {
@@ -201,19 +325,54 @@ The repo ships two configs: `.cursor/mcp.json` for Cursor and `.mcp.json` for Cl
 }
 ```
 
-Brown reads `packages/brown/configs/underdoc-luna.yaml` (GPT-6 Luna writes and edits); to fall back, set `CONFIG_FILE` in `.mcp.json` to `configs/underdoc-fallback.yaml` (DeepSeek V4 Pro) or `configs/underdoc-glm.yaml` and restart the server.
+</details>
 
-The prompt, the tools and their parameters are in [docs/mcp-api.md](docs/mcp-api.md). Start with `post_angle_and_structure`, which takes the post idea and stops for my approval before anything is written.
+The prompt, the tools and every parameter are documented in [docs/mcp-api.md](docs/mcp-api.md).
 
-## Testing
+### Testing
 
 ```bash
-uv run pytest -q      # root suite: server, tools, prompts, resources, settings, scripts
-./init.sh --quick     # the full baseline, including Nova, the voice gates and Brown
-make cert-check       # the strict Part 4 certification report
+./init.sh --quick     # lint, all test suites and the repo checks
+uv run pytest -q      # the Underdoc server only
 ```
 
-Each package keeps its own suite: `tests/`, `packages/nova/tests`, `voice/tests` and `packages/brown/tests`. The Substack and approval tests run offline, with a fake Substack client and FastMCP's in-memory client standing in for the network and the human. CI runs the same checks on GitHub Actions.
+The tests run offline. A fake Substack client and an in-memory MCP client stand in for the network and for me. The same checks run on every pull request.
+
+## Certification
+
+Underdoc is my capstone for Part 4 of the Agentic AI Engineering course. `make cert-check` prints this report from the code.
+
+<details>
+<summary><b>Requirements and where each one lives</b></summary>
+
+### Mandatory
+
+| Requirement | Where |
+| --- | --- |
+| FastMCP server in Python, organized under `src/` | [src/server.py](src/server.py) |
+| Public repository, uv project on Python 3.14 | [.python-version](.python-version), [pyproject.toml](pyproject.toml) |
+| `.env.sample` without secrets, settings that read `ENV_FILE_PATH` | [.env.sample](.env.sample), [src/config/settings.py](src/config/settings.py) |
+| MCP config for Cursor | [.cursor/mcp.json](.cursor/mcp.json) |
+| At least one useful tool | [src/tools/substack_draft.py](src/tools/substack_draft.py) |
+| A prompt that chains tools with a human approval | [src/prompts/post_angle_prompt.py](src/prompts/post_angle_prompt.py), [src/tools/approval.py](src/tools/approval.py) |
+
+### Custom
+
+The course asks for four. Seven are done.
+
+| Feature | Where |
+| --- | --- |
+| MCP resources | [src/resources/voice.py](src/resources/voice.py) |
+| Custom data | [voice/corpus](voice/corpus), [voice/analysis](voice/analysis) |
+| Third-party API | [src/utils/substack.py](src/utils/substack.py) |
+| Observability | [src/utils/observability.py](src/utils/observability.py) |
+| Login | [src/server.py](src/server.py), [Cloud Run runbook](docs/runbooks/cloud-run.md) |
+| Cloud deployment | [.github/workflows/deploy.yml](.github/workflows/deploy.yml) |
+| Code quality, CI and Docker | [.pre-commit-config.yaml](.pre-commit-config.yaml), [ci.yml](.github/workflows/ci.yml), [Dockerfile](Dockerfile) |
+
+Not counted yet: evals, and the approval workflow until I record my own interactive run.
+
+</details>
 
 ## License
 
