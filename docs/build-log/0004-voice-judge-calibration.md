@@ -12,7 +12,7 @@ Brown is told the voice rules, its reviewer checks the voice rules and `voice_ad
 
 - **null**: the same passage rewritten by Gemini 3.7 Flash as neutral prose that follows the mechanical rules.
 - **impostor**: 20 passages by another author, from the course dataset.
-- **brown**: 8 passages from three Brown drafts, against the published version of the same post.
+- **brown**: 5 passages from three Brown drafts, each against the published passage that covers the same content.
 - **copyedit**: Ricardo's passage with only spelling and grammar fixed.
 
 `voice_adherence` (Gemini 3.7 Flash) on the 12 posts, rebuilt from the same passages:
@@ -28,13 +28,19 @@ The likeness judge reads four reference passages by Ricardo first. A pair counts
 | --- | --- | --- |
 | Pair: Ricardo or null | 21/21 | 20/21 |
 | Pair: Ricardo copyedited or null | 21/21 | 20/21 |
-| Pair: Ricardo or Brown | 8/8 | 5/8 |
-| Pair: Ricardo copyedited or Brown | 8/8 | 5/8 |
+| Pair: Ricardo or Brown | 5/5 | 2/5 |
+| Pair: Ricardo copyedited or Brown | 5/5 | 2/5 |
 | Single: Ricardo accepted | 20/21 | 20/21 |
 | Single: null rejected | 9/21 | 10/21 |
 | Single: impostor rejected | 20/20 | 18/20 |
 
-In the first run the judge mostly quoted typos and non-native slips. A writer tuned against that would learn to make mistakes, so the prompt now forbids citing them and the copyedit control was added. The table is the second run.
+In the first run the judge mostly quoted typos and non-native slips. A writer tuned against that would learn to make mistakes, so the prompt now forbids citing them and the copyedit control was added.
+
+A review then found that some Brown pairs gave the answer away: a `[COVER]` marker, a subscribe line and Ricardo's sign-off were left in, and passages were matched by position, so some covered different things. Those lines are now removed and passages are matched by content. That cut the Brown pairs from 8 to 5. The table shows the repaired pairs.
+
+The `voice_adherence` scores were taken before that cleanup, which changed 2 of the 21 passages; they were not rerun, to avoid the cost.
+
+Raw rates are in `evals/calibrations/`. The passages are not committed, because some come from unpublished drafts.
 
 ## Decision
 
@@ -45,7 +51,8 @@ In the first run the judge mostly quoted typos and non-native slips. A writer tu
 ## Limits
 
 - Ricardo has not labelled any of these passages. The judge finds the author; it does not know which draft Ricardo would prefer.
-- Brown loses 8 of 8 against Claude, so this score cannot show small progress yet.
-- Samples are small. The 95% interval for 8/8 starts at 68%, and for 5/8 it runs from 31% to 86%.
+- Claude spots Ricardo in 5 of 5 pairs against Brown, so this score cannot show small progress yet.
+- Samples are small. The 95% interval for 5/5 starts at 57%, and for 2/5 it runs from 12% to 77%.
 - The prompt was changed once after seeing results on the same passages.
-- The Claude judge runs through the Claude Code CLI and a personal login. For CI, `gemini-*` models run with Google credentials only, but Gemini 3.7 Flash misses 3 of 8 Brown drafts. Claude on Vertex AI returned a quota error (HTTP 429).
+- The Claude judge runs through the Claude Code CLI and a personal login. For CI, `gemini-*` models run with Google credentials only, but Gemini 3.7 Flash misses 3 of 5 Brown passages, so there is no judge fit for CI yet. Claude on Vertex AI returned a quota error (HTTP 429).
+- Gemini calls on Vertex AI are billed. The runs of 2026-12-26 cost about 5.40 USD by token count and list price, more than the 5 EUR monthly budget alert. Agree a price before a paid run.

@@ -49,6 +49,13 @@ DEFAULT_WRITER = "gemini-3.7-flash"
 MIN_WORDS, MAX_WORDS = 90, 260
 # At or above this ratio a draft passage is still Brown's text in the published post, so there is nothing to tell apart.
 SAME_TEXT_RATIO = 0.7
+# Below this share of common words, two passages of one post are about different things.
+SAME_TOPIC_OVERLAP = 0.15
+# Lines that name the author or the writer without being prose: subscribe boxes, sign-offs and Brown's slot markers.
+GIVEAWAY = re.compile(
+    r"\[[A-Z][A-Z_ ]+(:[^\]]*)?\]|.*\bsubscribe(r|rs)?\b.*|(till|see you)\b.{0,20},|(best|cheers|thanks),|ricardo( heredia)?\.?",
+    re.IGNORECASE,
+)
 
 
 class SingleVerdict(BaseModel):
@@ -175,7 +182,7 @@ def passages(markdown: str) -> list[str]:
 
     for block in re.split(r"\n\s*\n", clean(markdown)):
         block = block.strip()
-        if not block or re.match(r"[-+>|]|\d+\.\s", block):  # lists, quotes and tables are not prose
+        if not block or GIVEAWAY.fullmatch(" ".join(block.split())) or re.match(r"[-+>|]|\d+\.\s", block):  # lists, quotes, tables
             continue
         if block.startswith("#"):
             flush()
@@ -209,14 +216,28 @@ def references(count: int = 4) -> list[str]:
     return [passage for group in found for passage in group]
 
 
-def draft_pairs(source: str, draft: str, published: str, count: int = 4) -> list[Pair]:
-    """Pair draft and published passages of one post by position, dropping text that survived the edit."""
-    drafted, final = spread(passages(draft), count), spread(passages(published), count)
-    return [
-        Pair(source=f"{source}#{i}", kind="brown", human=human, other=other)
-        for i, (human, other) in enumerate(zip(final, drafted, strict=False))
-        if difflib.SequenceMatcher(None, other, human, autojunk=False).ratio() < SAME_TEXT_RATIO
-    ]
+def _overlap(a: str, b: str) -> float:
+    """Share of distinct longer words two passages have in common: a cheap check that they cover the same thing."""
+    left, right = ({word for word in re.findall(r"\w+", text.lower()) if len(word) > 3} for text in (a, b))
+    return len(left & right) / len(left | right) if left | right else 0.0
+
+
+def draft_pairs(source: str, draft: str, published: str) -> list[Pair]:
+    """Pair each published passage with the draft passage that covers the same content, best matches first.
+
+    Passages with no counterpart are dropped, and so is text that survived the edit: there is nothing to tell apart.
+    """
+    drafted, final = passages(draft), passages(published)
+    ranked = sorted(((_overlap(h, o), i, j) for i, h in enumerate(final) for j, o in enumerate(drafted)), reverse=True)
+    pairs, used_final, used_draft = [], set(), set()
+    for overlap, i, j in ranked:
+        if overlap < SAME_TOPIC_OVERLAP or i in used_final or j in used_draft:
+            continue
+        used_final.add(i)
+        used_draft.add(j)
+        if difflib.SequenceMatcher(None, drafted[j], final[i], autojunk=False).ratio() < SAME_TEXT_RATIO:
+            pairs.append(Pair(source=f"{source}#{i}", kind="brown", human=final[i], other=drafted[j]))
+    return pairs
 
 
 def _references_block(refs: list[str]) -> str:
@@ -330,16 +351,22 @@ def score_rules(items: list[Item], judge_model: str) -> dict[str, dict[str, floa
     """Score the same passages with Brown's rule-based voice_adherence judge: mean per criterion for each kind."""
     samples = {sample.slug: sample for sample in load_dataset(include_reserved=True)}
     judge = BrownMetricJudge("voice_adherence", judge_model)
+    judge.load()  # it changes the working directory while loading, so it must not happen inside the threads
     means = {}
     for kind in dict.fromkeys(item.kind for item in items):
         articles: dict[str, list[str]] = {}
         for item in items:
             if item.kind == kind:
                 articles.setdefault(item.source.split("#")[0], []).append(item.text)
+        drafts = {
+            slug: "# Post\n\n" + "\n\n".join(f"## Part {n}\n\n{text}" for n, text in enumerate(texts, 1))
+            for slug, texts in articles.items()
+        }
+        with ThreadPoolExecutor(4) as pool:
+            verdicts = list(pool.map(lambda pair: judge(samples[pair[0]], pair[1]), drafts.items()))
         scores: dict[str, list[float]] = {}
-        for slug, texts in articles.items():
-            draft = "# Post\n\n" + "\n\n".join(f"## Part {n}\n\n{text}" for n, text in enumerate(texts, 1))
-            for criterion in judge(samples[slug], draft).criteria:
+        for verdict in verdicts:
+            for criterion in verdict.criteria:
                 scores.setdefault(criterion.name, []).append(criterion.score)
         means[kind] = {name: statistics.fmean(values) for name, values in scores.items()}
     return means
@@ -413,6 +440,9 @@ def main(argv: list[str] | None = None) -> int:
     }
     if args.rules_judge:
         report["voice_adherence"] = score_rules(human + nulls, args.rules_judge)
+    # The summary has no passages, so it can be committed; the report quotes unpublished drafts.
+    summary = {key: value for key, value in report.items() if key not in ("singles", "pairs")}
+    (args.out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     (args.out / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     print("\n".join(f"{name}: {rate}" for name, rate in rates.items()))
     for kind, means in report.get("voice_adherence", {}).items():

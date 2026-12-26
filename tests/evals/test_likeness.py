@@ -57,9 +57,20 @@ def test_interval_stays_wide_on_a_small_perfect_score():
 
 
 def test_draft_pairs_drop_text_that_survived_the_edit():
-    other = " ".join(["Teams nowadays look at numbers before they sign anybody, cause money is tight."] * 8)
     assert likeness.draft_pairs("post", PROSE, PROSE) == []
-    assert len(likeness.draft_pairs("post", PROSE, other)) == 1
+
+
+def test_draft_pairs_match_by_content_and_skip_passages_without_a_counterpart():
+    scraper = " ".join(["The Transfermarkt scraper collects player values from League Two clubs every Monday."] * 8)
+    scraper_mine = " ".join(["Every Monday my scraper grabs player values for League Two clubs, straight from Transfermarkt."] * 8)
+    unrelated = " ".join(["Prince wrote Musicology after touring stadiums with nineteen dancers."] * 11)
+    pairs = likeness.draft_pairs("post", f"{unrelated}\n\n## B\n\n{scraper}", f"{scraper_mine}\n\n## B\n\n{PROSE}")
+    assert [(pair.human, pair.other) for pair in pairs] == [(scraper_mine, scraper)]
+
+
+def test_passages_drop_lines_that_name_the_author_or_the_writer():
+    lines = ["[COVER]", PROSE, "Thanks for reading The NetPass! Subscribe for free to receive new posts.", "Till next time,", "Ricardo."]
+    assert likeness.passages("\n\n".join(lines)) == [PROSE]
 
 
 def test_cached_judge_asks_again_only_when_the_prompt_changes(tmp_path):

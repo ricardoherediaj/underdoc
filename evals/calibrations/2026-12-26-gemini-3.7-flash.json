@@ -1,0 +1,39 @@
+{
+  "judge": "gemini-3.7-flash",
+  "writer": "gemini-3.7-flash",
+  "references": 4,
+  "rates": {
+    "single/human accepted": {
+      "hits": 20,
+      "total": 21
+    },
+    "single/copyedit accepted": {
+      "hits": 20,
+      "total": 21
+    },
+    "single/null rejected": {
+      "hits": 10,
+      "total": 21
+    },
+    "single/impostor rejected": {
+      "hits": 18,
+      "total": 20
+    },
+    "pair/null both orders right": {
+      "hits": 20,
+      "total": 21
+    },
+    "pair/brown both orders right": {
+      "hits": 2,
+      "total": 5
+    },
+    "pair/copyedit vs null both orders right": {
+      "hits": 20,
+      "total": 21
+    },
+    "pair/copyedit vs brown both orders right": {
+      "hits": 2,
+      "total": 5
+    }
+  }
+}
