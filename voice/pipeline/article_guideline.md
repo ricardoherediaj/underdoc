@@ -25,6 +25,17 @@
 
 1.
 
+## How to use my words
+
+<!-- Keep as is. It tells the writer to build on the author's sentences instead of summarising them. -->
+
+The Story, the Mistake, the Stance and my note below are my own words, and they are the voice of this post. Each section intent names the ones it builds on.
+
+- Keep my sentences, my order of ideas and the way I join them. Fix spelling, grammar and missing words. Do not turn them into neutral prose or cut them into short, clipped sentences.
+- Use each passage once. Add linking sentences only where a passage needs one.
+- If I sound unsure, keep the doubt. Do not turn it into a fact.
+- Research supports my point. It never opens a section.
+
 ## Experience notes
 
 <!-- One bullet per real thing that happened: what you did, what broke, what you decided, numbers you measured.

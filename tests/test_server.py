@@ -22,7 +22,7 @@ def test_server_builds_and_registers_routers(monkeypatch):
 
 def test_server_exposes_voice_resources_tools_and_the_hitl_prompt():
     tools, resources, prompts = asyncio.run(capabilities(server.create_mcp_server()))
-    assert [tool.name for tool in tools] == ["create_substack_draft", "approve_angle_and_structure"]
+    assert [tool.name for tool in tools] == ["create_substack_draft", "interview_author", "approve_angle_and_structure", "write_brief"]
     assert resources and all(str(resource.uri).startswith("voice://") for resource in resources)
     assert [prompt.name for prompt in prompts] == ["post_angle_and_structure"]
 
