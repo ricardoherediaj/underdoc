@@ -1,0 +1,294 @@
+{
+  "judge": "gemini-3.7-flash",
+  "metric": "voice_adherence",
+  "posts": [
+    {
+      "kind": "human",
+      "slug": "2025-06-08-3-data-driven-strategies-for-football",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 0.0,
+        "no_slop_structures": 0.0,
+        "spoken_rhythm_and_punctuation": 0.0,
+        "no_invented_biography": 0.0
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2025-06-11-5-actionable-tips-and-resources-to",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.0
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2025-06-27-the-art-of-football-data-scouting",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 0.5,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.5
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2025-07-06-the-art-of-football-data-scouting-d2a",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 1.0
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2025-07-09-how-to-scrape-transfermarkt-with",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 0.5,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 0.5,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.0
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2025-07-20-how-to-use-fbref-for-football-scouting",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 0.5,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 1.0
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2025-07-27-building-your-own-football-analytics",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 1.0
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2025-08-23-the-data-learning-diary-tracking",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 0.5,
+        "no_slop_structures": 0.5,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.5
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2025-08-31-uv-the-tool-that-helps-you-manage",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 1.0
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2026-01-30-from-vibes-to-metrics-how-i-evaluated",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.0
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2026-02-10-shipping-a-rag-system-app-to-hf-spaces",
+      "scores": {
+        "first_person_voice": 0.5,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 0.5,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 1.0
+      }
+    },
+    {
+      "kind": "human",
+      "slug": "2026-07-12-i-automated-my-personal-finance-tracking",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.0
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2025-06-08-3-data-driven-strategies-for-football",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 0.0,
+        "no_slop_structures": 0.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.0
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2025-06-11-5-actionable-tips-and-resources-to",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.0
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2025-06-27-the-art-of-football-data-scouting",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 1.0
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2025-07-06-the-art-of-football-data-scouting-d2a",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 0.5,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.5
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2025-07-09-how-to-scrape-transfermarkt-with",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 0.5,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.0
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2025-07-20-how-to-use-fbref-for-football-scouting",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 0.5,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.5
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2025-07-27-building-your-own-football-analytics",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.5
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2025-08-23-the-data-learning-diary-tracking",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 0.0,
+        "no_slop_structures": 0.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.5
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2025-08-31-uv-the-tool-that-helps-you-manage",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 1.0
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2026-01-30-from-vibes-to-metrics-how-i-evaluated",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.0
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2026-02-10-shipping-a-rag-system-app-to-hf-spaces",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 1.0,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 0.5,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 1.0
+      }
+    },
+    {
+      "kind": "null",
+      "slug": "2026-07-12-i-automated-my-personal-finance-tracking",
+      "scores": {
+        "first_person_voice": 1.0,
+        "concrete_specifics": 0.5,
+        "no_slop_vocabulary": 1.0,
+        "no_slop_structures": 1.0,
+        "spoken_rhythm_and_punctuation": 1.0,
+        "no_invented_biography": 0.0
+      }
+    }
+  ]
+}

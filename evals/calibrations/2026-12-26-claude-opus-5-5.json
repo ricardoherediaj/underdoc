@@ -1,0 +1,39 @@
+{
+  "judge": "claude-opus-5-5",
+  "writer": "gemini-3.7-flash",
+  "references": 4,
+  "rates": {
+    "single/human accepted": {
+      "hits": 20,
+      "total": 21
+    },
+    "single/copyedit accepted": {
+      "hits": 20,
+      "total": 21
+    },
+    "single/null rejected": {
+      "hits": 9,
+      "total": 21
+    },
+    "single/impostor rejected": {
+      "hits": 20,
+      "total": 20
+    },
+    "pair/null both orders right": {
+      "hits": 21,
+      "total": 21
+    },
+    "pair/brown both orders right": {
+      "hits": 5,
+      "total": 5
+    },
+    "pair/copyedit vs null both orders right": {
+      "hits": 21,
+      "total": 21
+    },
+    "pair/copyedit vs brown both orders right": {
+      "hits": 5,
+      "total": 5
+    }
+  }
+}
