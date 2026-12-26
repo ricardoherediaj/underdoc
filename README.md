@@ -24,10 +24,12 @@ flowchart LR
 
 ## How it works
 
-1. `post_angle_and_structure` loads the voice rules and the bucket's structure reference, then asks the client LLM for an angle and a structure.
-2. `approve_angle_and_structure` sends that proposal to me through MCP elicitation. Only `approved` lets the chain continue.
-3. Brown writes the draft with the voice rules, and the gates in `voice/checks/check.py` check it: eight deterministic rules, stdlib only.
-4. `create_substack_draft` uploads every image the body references and creates the draft. There is no publish method.
+1. `post_angle_and_structure` loads the voice rules and the bucket's structure reference into the client LLM and starts the chain.
+2. `interview_author` takes what my note already says and asks me, through MCP elicitation, only for what is missing: at most three questions. My answers are saved word for word.
+3. The client LLM proposes an angle and a structure from my answers, and `approve_angle_and_structure` sends them to me the same way. Only `approved` lets the chain continue.
+4. `write_brief` fills Brown's brief with the approved structure and my saved answers, which the client LLM cannot rewrite.
+5. Brown writes the draft with the voice rules, and the gates in `voice/checks/check.py` check it: eight deterministic rules, stdlib only.
+6. `create_substack_draft` uploads every image the body references and creates the draft. There is no publish method.
 
 ## What it does
 
@@ -59,7 +61,7 @@ Nova (`packages/nova`) is the research agent, a FastMCP server imported from the
 
 Brown (`packages/brown`) is the writing workflow, a LangGraph system also imported with git subtree. Its graphs are `generate_article`, `edit_article` and `edit_selected_text`, and nodes such as the writer, the reviewer and the media generator form an evaluator-optimizer loop. `brown.mcp.server` exposes the same workflows over MCP. Brown reads its profile and its slop gate from `voice/`, so the canonical voice is an input, not a copy.
 
-The Underdoc server (root `src/`) is the capstone FastMCP server and the part that ties the other two together. `src/server.py` builds the app, resolves transport, host and port from flags, environment and defaults, and registers three routers: resources, prompts and tools. The resources router turns every voice file into a `FileResource` and adds a `voice://corpus` index. The prompts router registers `post_angle_and_structure`. The tools router registers `approve_angle_and_structure` and `create_substack_draft`. `src/config/settings.py` is pydantic-settings reading `ENV_FILE_PATH`, with the API keys and the Substack cookie held as `SecretStr`.
+The Underdoc server (root `src/`) is the capstone FastMCP server and the part that ties the other two together. `src/server.py` builds the app, resolves transport, host and port from flags, environment and defaults, and registers three routers: resources, prompts and tools. The resources router turns every voice file into a `FileResource` and adds a `voice://corpus` index. The prompts router registers `post_angle_and_structure`. The tools router registers `interview_author`, `approve_angle_and_structure`, `write_brief` and `create_substack_draft`. `src/config/settings.py` is pydantic-settings reading `ENV_FILE_PATH`, with the API keys and the Substack cookie held as `SecretStr`.
 
 `voice/` is the single source of truth for how the posts sound: `SKILL.md`, 13 reference files, the 26-post corpus, the brief template and `checks/check.py`, a stdlib-only gate suite with eight gates. Everything that writes, reviews or judges a draft reads from here.
 
@@ -98,6 +100,7 @@ underdoc/
 - Writing: [packages/brown](packages/brown) writes, reviews and edits the draft with the voice rules.
 - Gates: [voice/checks/check.py](voice/checks/check.py) runs the eight deterministic checks on a draft.
 - Server: [src/server.py](src/server.py) serves the prompt, the tools and the 42 resources over stdio or HTTP.
+- Interview: [src/tools/interview.py](src/tools/interview.py) collects my words and writes the brief from them.
 - Approval: [src/tools/approval.py](src/tools/approval.py) asks me to approve the angle and structure.
 - Substack: [src/tools/substack_draft.py](src/tools/substack_draft.py) uploads images and creates a draft, never a post.
 
