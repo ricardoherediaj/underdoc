@@ -40,8 +40,16 @@ def test_prompt_gates_writing_behind_the_approval_tool():
     approval, writing = text.index("approve_angle_and_structure"), text.index("create_substack_draft")
     assert approval < writing
     assert "Never call a writing or draft tool before the approval tool returned `approved`" in text
-    assert "`revise`: go back to step 1" in text
+    assert "`revise`: go back to step 2" in text
     assert "`cancelled` or `unsupported`: stop" in text
+
+
+def test_prompt_asks_ricardo_before_proposing_and_writes_the_brief_after_approval():
+    text = get_prompt(request="An idea")
+    steps = [
+        text.index(name) for name in ("`interview_author`", "`approve_angle_and_structure`", "`write_brief`", "`create_substack_draft`")
+    ]
+    assert steps == sorted(steps)
 
 
 def test_unknown_bucket_and_missing_examples_are_rejected():

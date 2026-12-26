@@ -18,7 +18,7 @@ A missing `voice/` folder fails at startup and the message says to set `UNDERDOC
 
 ### `post_angle_and_structure`
 
-Turns an approved post idea into an angle and a structure, then stops for Ricardo's approval before any writing. It takes one free-text `request` rather than one parameter per value, because clients disagree on how to pass arguments. Inline `bucket:<slug>` and `examples:<a,b>` words are read as options wherever they appear in the request, and everything else is the post idea. The prompt inlines `voice://skill/SKILL.md`, `voice://skill/references/voice-structure.md`, the structure reference for the bucket and the chosen corpus posts, so the voice reaches the model as context. It orders the client LLM to call `approve_angle_and_structure` before any writing or draft tool.
+Interviews Ricardo about a post idea, turns his answers into an angle and a structure, then stops for his approval before any writing. It takes one free-text `request` rather than one parameter per value, because clients disagree on how to pass arguments. Inline `bucket:<slug>` and `examples:<a,b>` words are read as options wherever they appear in the request, and everything else is the post idea. The prompt inlines `voice://skill/SKILL.md`, `voice://skill/references/voice-structure.md`, the structure reference for the bucket and the chosen corpus posts, so the voice reaches the model as context. It orders the client LLM to call `interview_author` first, `approve_angle_and_structure` before any writing or draft tool, and `write_brief` once the structure is approved.
 
 | Parameter | Type | Default | What it is |
 | --- | --- | --- | --- |
@@ -27,6 +27,34 @@ Turns an approved post idea into an angle and a structure, then stops for Ricard
 `bucket` is one of `builds`, `explainers`, `bridge` or `field-notes`, and defaults to `builds`. `examples` is a comma-separated list of corpus post names, for example `2026-08-17-a-greek-god-and-two-cetaceans-to`, and defaults to the two most recent posts. Any other word stays part of the idea.
 
 ## Tools
+
+### `interview_author`
+
+Collects the story, the mistake and the stance of a post in Ricardo's own words, so Brown does not write from an agent's summary. What his note already says is quoted, and a quote that is not in the note is refused. The rest is asked through MCP elicitation, at most three questions. Answers are saved word for word in `interview.json` in the post's folder.
+
+It returns `complete`, `incomplete` (he skipped something), `cancelled` or `unsupported`, with `words`, `missing` and `next_step`. Calling it again asks only for what is missing and never replaces a saved answer. It supports the same two protocol eras as the approval tool. In a client without elicitation, Ricardo can type the answers in the chat and they go in as `note` and `quotes`.
+
+| Parameter | Type | Default | What it is |
+| --- | --- | --- | --- |
+| `draft_dir` | string | required | The post's folder, for example `drafts/<date>-<slug>`. |
+| `note` | string | required | His note or idea, exactly as he typed it. |
+| `quotes` | object | none | `story`, `mistake` or `stance` copied from the note word for word. |
+| `questions` | object | none | One question for each of the three that the note does not cover. |
+
+### `write_brief`
+
+Writes Brown's brief, `article_guideline.md`, from the saved interview and the template in `voice/pipeline/`. The answers are copied from `interview.json` and are not parameters, so the client LLM cannot rewrite them. It refuses to run without an interview and never overwrites an existing brief. `missing` lists the author material that is still empty; Brown refuses to write until it is filled.
+
+| Parameter | Type | Default | What it is |
+| --- | --- | --- | --- |
+| `draft_dir` | string | required | The same folder as the interview. |
+| `title`, `audience`, `angle` | string | required | The approved title, audience and angle. |
+| `bucket` | string | required | `builds`, `explainers`, `bridge` or `field-notes`. |
+| `sections` | list | required | Each section's `intent` and the answers (`words`) it is built on. |
+| `number` | string | empty | A measurement with its unit and source. |
+| `sources` | list | none | URLs, repos or files the research must read. |
+
+Both tools write to the server's disk, so use them with the local server. On Cloud Run the files are lost when the instance stops.
 
 ### `approve_angle_and_structure`
 
@@ -60,4 +88,4 @@ Claude Code lists the prompt as `/mcp__underdoc__post_angle_and_structure`. It p
 /mcp__underdoc__post_angle_and_structure bucket:builds Why my server enforces approval in a tool, not in the prompt
 ```
 
-The tools work from any client that supports elicitation. Without it, `approve_angle_and_structure` returns `unsupported` and the chain stops.
+The interview and the approval need a client that supports elicitation. Without it, a client on the 2025 protocol gets `unsupported` and the chain stops; on 2026-07-28 the client refuses the request and the call fails.

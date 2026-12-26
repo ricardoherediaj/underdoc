@@ -1,4 +1,4 @@
-"""The HITL prompt for a new post (s3-003): angle and structure first, writing only after approval.
+"""The HITL prompt for a new post (s3-003): Ricardo's own words, then angle and structure, writing only after approval.
 
 The prompt inlines the voice resources it needs (Context-Augmented Generation), because most MCP
 clients do not load resources on their own: the skill rules, the structure reference for the
@@ -58,7 +58,7 @@ def voice_context(root: Path, bucket: str, examples: list[str]) -> list[Path]:
 
 @traced("post_angle_and_structure", span_type="general")
 def post_angle_and_structure_prompt(request: str) -> str:
-    """Walk an approved post idea through angle and structure, with Ricardo's approval before any writing."""
+    """Walk a post idea through a short interview, angle and structure, with Ricardo's approval before any writing."""
     idea, bucket, examples = parse_request(request)
     root = voice.voice_dir()
     chosen = [name.strip() for name in examples.split(",") if name.strip()]
@@ -78,16 +78,27 @@ for a different bucket or other examples, stop and tell him to put that option f
 
 Follow these steps in order. Do not skip ahead.
 
-1. Angle. Propose one angle for the post: the thesis in one or two sentences and the takeaway the reader leaves with.
-2. Structure. Propose the section structure that the bucket's structure reference below prescribes, one line per section.
-3. Approval. Call the `approve_angle_and_structure` tool with the angle and the structure. Ricardo answers in his
+1. Interview. Choose one folder for the post, `drafts/<date>-<slug>`, and use it as `draft_dir` in every step. Call the
+   `interview_author` tool with the post idea exactly as he typed it in `note`. For the story, the mistake and the
+   stance, quote his note where it already says it, and write one question where it does not. Ask about a concrete
+   moment in this topic, not a general question. Never fix, summarise or answer for him.
+   - `complete`: continue with step 2.
+   - `incomplete`, `cancelled` or `unsupported`: do what `next_step` says.
+2. Angle. From his words, propose one angle for the post: the thesis in one or two sentences and the takeaway the
+   reader leaves with. If his note lists the sections, start from them in step 3.
+3. Structure. Propose the section structure that the bucket's structure reference below prescribes, one line per section.
+4. Approval. Call the `approve_angle_and_structure` tool with the angle and the structure. Ricardo answers in his
    client; the tool reports his decision.
-   - `approved`: continue with step 4, using the approved angle and structure exactly as approved.
-   - `revise`: go back to step 1. Apply his feedback, then call the tool again and pass the previous angle and
+   - `approved`: continue with step 5, using the approved angle and structure exactly as approved.
+   - `revise`: go back to step 2. Apply his feedback, then call the tool again and pass the previous angle and
      structure as `previous_angle` and `previous_structure`, so he reviews the change as a diff.
    - `cancelled` or `unsupported`: stop. Do not write anything and tell Ricardo why.
-4. Writing. Only after approval: write the draft with the writing tools available (Brown), following the approved
-   structure and the voice rules below, then create the Substack draft with `create_substack_draft`.
+5. Brief. Call the `write_brief` tool with the approved angle and structure, saying which of his answers each section is
+   built on. Give a `number` only if it comes from his note, the repo or the research, with its source. Then write
+   `research.md` in the same folder with the facts you checked and where each comes from. Use Nova only if he asked
+   for research. If `missing` is not empty, ask him for those parts before writing.
+6. Writing. Only after approval: write the draft with the writing tools available (Brown) from that folder, following the
+   approved structure and the voice rules below, then create the Substack draft with `create_substack_draft`.
    Never call a writing or draft tool before the approval tool returned `approved`.
 
 # Voice context
