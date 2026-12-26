@@ -411,7 +411,7 @@
       "area": "evals",
       "title": "Offline evals with the 26-post dataset and LLM judges",
       "user_visible_behavior": "evals/ holds the labeled dataset and judges with Pydantic outputs; a run reports metrics with noise against the baseline.",
-      "status": "not_started",
+      "status": "in_progress",
       "verification": [
         "evals/ dataset has 26 samples with bucket labels and a 2/2/22 split",
         "Judges return validated Pydantic models (unit test)",

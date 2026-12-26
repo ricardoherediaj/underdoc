@@ -1,0 +1,210 @@
+"""Offline evals: generate a draft per sample, score it with pluggable judges, report metrics with noise.
+
+Usage:
+
+    uv run python -m evals.run run --name smoke --generator ground-truth --split validation
+    uv run python -m evals.run compare --new outputs/evals/new --baseline outputs/evals/baseline --noise outputs/evals/noise
+
+Drafts and verdicts are cached under `<out>/<name>/`, so a rerun after a provider failure resumes
+instead of starting over. Delete the folder to rerun from scratch.
+"""
+
+import argparse
+import statistics
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+from pydantic import BaseModel
+
+from evals.dataset import Sample, load_dataset
+from evals.generators import BrownGenerator, Generator, ground_truth_generator
+from evals.judges import BROWN_METRICS, DEFAULT_JUDGE_MODEL, Judge, JudgeVerdict, build_judges
+
+DEFAULT_OUT = Path("outputs/evals")
+RESULT_FILE = "result.json"
+
+
+class SampleResult(BaseModel):
+    slug: str
+    bucket: str
+    repeat: int
+    verdicts: list[JudgeVerdict]
+    skipped: list[str] = []
+
+
+class RunResult(BaseModel):
+    name: str
+    generator: str
+    judge_model: str
+    repeats: int
+    results: list[SampleResult]
+
+
+class Stat(BaseModel):
+    mean: float
+    # Standard deviation of the per-repeat means; None with a single repeat.
+    noise: float | None
+    samples: int
+
+
+class Comparison(BaseModel):
+    key: str
+    baseline: float
+    new: float
+    delta: float
+    noise: float | None
+    # True only when the delta beats the measured noise; None when no noise was measured.
+    beats_noise: bool | None
+
+
+def run_eval(
+    name: str,
+    samples: list[Sample],
+    generator: Generator,
+    judges: list[Judge],
+    repeats: int = 1,
+    out_dir: Path | None = None,
+    generator_name: str = "custom",
+    judge_model: str = "custom",
+) -> RunResult:
+    """Score every sample `repeats` times. With `out_dir`, cached drafts and verdicts are reused and new ones saved."""
+    results = []
+    for repeat in range(1, repeats + 1):
+        for sample in samples:
+            draft = _cached(out_dir and out_dir / f"r{repeat}" / sample.slug / "draft.md", lambda s=sample: generator(s))
+            verdicts, skipped = [], []
+            for judge in judges:
+                if not judge.applies(sample):
+                    skipped.append(judge.name)
+                    continue
+                raw = _cached(
+                    out_dir and out_dir / f"r{repeat}" / sample.slug / f"{judge.name}.json",
+                    lambda j=judge, s=sample, d=draft: j(s, d).model_dump_json(indent=2),
+                )
+                verdicts.append(JudgeVerdict.model_validate_json(raw))
+            results.append(SampleResult(slug=sample.slug, bucket=sample.bucket, repeat=repeat, verdicts=verdicts, skipped=skipped))
+    run = RunResult(name=name, generator=generator_name, judge_model=judge_model, repeats=repeats, results=results)
+    if out_dir:
+        (out_dir / RESULT_FILE).write_text(run.model_dump_json(indent=2), encoding="utf-8")
+    return run
+
+
+def _cached(path: Path | None, produce) -> str:
+    if path and path.exists():
+        return path.read_text(encoding="utf-8")
+    content = produce()
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+    return content
+
+
+def summarize(run: RunResult) -> dict[str, Stat]:
+    """Per `metric.criterion`: mean over samples within each repeat, then mean and spread across repeats."""
+    per_repeat: dict[str, dict[int, list[float]]] = defaultdict(lambda: defaultdict(list))
+    for result in run.results:
+        for verdict in result.verdicts:
+            for criterion in verdict.criteria:
+                per_repeat[f"{verdict.metric}.{criterion.name}"][result.repeat].append(criterion.score)
+    stats = {}
+    for key, by_repeat in sorted(per_repeat.items()):
+        means = [statistics.fmean(scores) for scores in by_repeat.values()]
+        stats[key] = Stat(
+            mean=statistics.fmean(means),
+            noise=statistics.stdev(means) if len(means) > 1 else None,
+            samples=max(len(scores) for scores in by_repeat.values()),
+        )
+    return stats
+
+
+def compare(new: RunResult, baseline: RunResult, noise: RunResult | None = None) -> list[Comparison]:
+    """A change improves a metric only if it beats the baseline by more than the measured noise.
+
+    Noise comes from the dedicated noise run (5 posts x 5 runs) when given, else from the new run's own repeats.
+    """
+    new_stats, base_stats = summarize(new), summarize(baseline)
+    noise_stats = summarize(noise) if noise else new_stats
+    comparisons = []
+    for key in sorted(new_stats.keys() & base_stats.keys()):
+        delta = new_stats[key].mean - base_stats[key].mean
+        key_noise = noise_stats[key].noise if key in noise_stats else None
+        comparisons.append(
+            Comparison(
+                key=key,
+                baseline=base_stats[key].mean,
+                new=new_stats[key].mean,
+                delta=delta,
+                noise=key_noise,
+                beats_noise=None if key_noise is None else delta > key_noise,
+            )
+        )
+    return comparisons
+
+
+def load_run(path: Path) -> RunResult:
+    path = path / RESULT_FILE if path.is_dir() else path
+    return RunResult.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def format_summary(stats: dict[str, Stat]) -> str:
+    lines = ["| Metric | Mean | Noise (sd) | Samples |", "| --- | --- | --- | --- |"]
+    lines += [f"| {k} | {s.mean:.3f} | {'n/a' if s.noise is None else f'{s.noise:.3f}'} | {s.samples} |" for k, s in stats.items()]
+    return "\n".join(lines)
+
+
+def format_comparison(rows: list[Comparison]) -> str:
+    lines = ["| Metric | Baseline | New | Delta | Noise | Beats noise |", "| --- | --- | --- | --- | --- | --- |"]
+    for r in rows:
+        noise = "n/a" if r.noise is None else f"{r.noise:.3f}"
+        verdict = "n/a" if r.beats_noise is None else ("yes" if r.beats_noise else "no")
+        lines.append(f"| {r.key} | {r.baseline:.3f} | {r.new:.3f} | {r.delta:+.3f} | {noise} | {verdict} |")
+    return "\n".join(lines)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m evals.run", description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    run_p = sub.add_parser("run", help="Generate and judge the selected samples.")
+    run_p.add_argument("--name", required=True, help="Run name; output goes to <out>/<name>/.")
+    run_p.add_argument("--split", choices=["few_shot", "validation", "test"], default="test")
+    run_p.add_argument("--noise-subset", action="store_true", help="Only the 5 noise-subset posts.")
+    run_p.add_argument("--include-reserved", action="store_true", help="Also score the 2 posts Brown uses as style examples.")
+    run_p.add_argument("--repeats", type=int, default=1)
+    run_p.add_argument("--generator", choices=["brown", "ground-truth"], default="brown")
+    run_p.add_argument("--brown-config", default=None, help="Brown CONFIG_FILE, relative to packages/brown (default: underdoc-luna).")
+    run_p.add_argument("--judges", nargs="+", choices=BROWN_METRICS, default=list(BROWN_METRICS))
+    run_p.add_argument("--judge-model", default=DEFAULT_JUDGE_MODEL)
+    run_p.add_argument("--out", type=Path, default=DEFAULT_OUT)
+
+    cmp_p = sub.add_parser("compare", help="Compare a run against a baseline using the measured noise.")
+    cmp_p.add_argument("--new", type=Path, required=True)
+    cmp_p.add_argument("--baseline", type=Path, required=True)
+    cmp_p.add_argument("--noise", type=Path, default=None)
+
+    args = parser.parse_args(argv)
+    if args.command == "compare":
+        rows = compare(load_run(args.new), load_run(args.baseline), load_run(args.noise) if args.noise else None)
+        print(format_comparison(rows))
+        return 0
+
+    samples = load_dataset(split=args.split, noise_subset=args.noise_subset, include_reserved=args.include_reserved)
+    generator = BrownGenerator(args.brown_config) if args.generator == "brown" else ground_truth_generator
+    run = run_eval(
+        args.name,
+        samples,
+        generator,
+        build_judges(args.judges, args.judge_model),
+        repeats=args.repeats,
+        out_dir=args.out / args.name,
+        generator_name=args.generator,
+        judge_model=args.judge_model,
+    )
+    print(f"{len(samples)} samples x {args.repeats} repeats -> {args.out / args.name / RESULT_FILE}")
+    print(format_summary(summarize(run)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
