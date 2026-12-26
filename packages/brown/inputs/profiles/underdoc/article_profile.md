@@ -14,7 +14,7 @@ Core rules for every Underdoc article: pick a bucket, pass the takeaway test, ma
 
 Target mix: **2 Builds : 1 Bridge**. A Field note that shows up today beats a Build the ratio wanted. `[advisory]`
 
-**Topic scope** `[advisory]`: football is the sandbox, never the axis. Conversational AI, voice, healthtech are in scope as *patterns only* — never Tucuvi internals. No active-interview references, no negative framing of any employer (see `references/voice-tonality.md`, Professional discretion).
+**Topic scope** `[advisory]`: football is the sandbox, never the axis. Conversational AI, voice, healthtech are in scope as *patterns only* — never an employer's internals. No career details Ricardo has not published, no negative framing of any employer (see `references/voice-tonality.md`, Professional discretion).
 
 ## Gate zero: the takeaway test
 *What does the reader do differently tomorrow?* No concrete answer → no article. This is the only test that touches substance; every gate below only touches form. A post can pass all eight gates and still be worthless — this question is what stops that. `[advisory]`

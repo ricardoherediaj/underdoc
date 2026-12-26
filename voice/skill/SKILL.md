@@ -20,7 +20,7 @@ Voice rules measured from Ricardo's 26 published posts (engagement data attached
 
 Target mix: **2 Builds : 1 Bridge**. A Field note that shows up today beats a Build the ratio wanted. `[advisory]`
 
-**Topic scope** `[advisory]`: football is the sandbox, never the axis. Conversational AI, voice, healthtech are in scope as *patterns only* — never Tucuvi internals. No active-interview references, no negative framing of any employer (see `references/voice-tonality.md`, Professional discretion).
+**Topic scope** `[advisory]`: football is the sandbox, never the axis. Conversational AI, voice, healthtech are in scope as *patterns only* — never an employer's internals. No career details Ricardo has not published, no negative framing of any employer (see `references/voice-tonality.md`, Professional discretion).
 
 ## Gate zero: the takeaway test
 

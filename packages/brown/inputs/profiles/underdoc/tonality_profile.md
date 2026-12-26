@@ -77,7 +77,7 @@ The same rule covers every concrete fact, not only hooks and not only first pers
 
 ## Professional discretion (non-negotiable)
 
-Ricardo is employed. Never reference active interviews; never frame any employer negatively, even implicitly. Internalize the lesson, cut the event.
+Never reference an employer's internals or career details Ricardo has not published; never frame any employer negatively, even implicitly. Internalize the lesson, cut the event.
 
 - Good: "At some point I got honest with myself about where I actually stood. I listed the gaps in my foundations..."
-- Bad: "At some point I failed an interview at X..."
+- Bad: "At some point a company told me I was not good enough..."
