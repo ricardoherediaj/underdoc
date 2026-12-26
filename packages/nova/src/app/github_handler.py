@@ -9,6 +9,17 @@ from gitingest import ingest_async
 logger = logging.getLogger(__name__)
 
 
+def strip_base64_images(md: str) -> str:
+    """Replace embedded base64 images with a short marker."""
+    # Regex for markdown-style base64 images: ![...](data:image/...)
+    md = re.sub(r"!\[[^\]]*\]\(data:image/[^;]+;base64,[^\)]+\)", "[... base64 image removed ...]", md)
+    # Regex for HTML-style base64 images: <img src="data:image/...">
+    md = re.sub(r'<img[^>]+src="data:image/[^;]+;base64,[^"]+"[^>]*>', "[... base64 image removed ...]", md)
+    # Regex for naked base64 image data starting with common magic numbers.
+    md = re.sub(r"(?:iVBOR|/9j/|R0lGOD|UklGR)[A-Za-z0-9+/=\s]{100,}", "[... base64 image removed ...]", md, flags=re.IGNORECASE)
+    return md
+
+
 async def process_github_url(url: str, token: str | None) -> Dict[str, Any]:
     """
     Fetch a GitHub repository (or file) with gitingest and return the markdown content.
@@ -32,12 +43,7 @@ async def process_github_url(url: str, token: str | None) -> Dict[str, Any]:
         md = f"# Error processing {url}\n\n{e}"
         logger.error(f"Error processing repository {url}: {e}", exc_info=True)
 
-    # Regex for markdown-style base64 images: ![...](data:image/...)
-    md = re.sub(r"!\[[^\]]*\]\(data:image/[^;]+;base64,[^\)]+\)", "[... base64 image removed ...]", md)
-    # Regex for HTML-style base64 images: <img src="data:image/...">
-    md = re.sub(r'<img[^>]+src="data:image/[^;]+;base64,[^"]+"[^>]*>', "[... base64 image removed ...]", md)
-    # Regex for naked base64 image data starting with common magic numbers.
-    md = re.sub(r"(?:iVBOR|/9j/|R0lGOD|UklGR)[A-Za-z0-9+/=\s]{100,}", "[... base64 image removed ...]", md, flags=re.IGNORECASE)
+    md = strip_base64_images(md)
 
     # Check if content is too long and truncate if necessary
     MAX_CHARS = 65_000
