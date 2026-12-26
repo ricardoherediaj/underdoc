@@ -158,6 +158,10 @@ Three agent systems share one source of truth for the voice. The picture at the 
 - **Brief.** `write_brief` copies my answers from disk. They are not parameters, so the model never retypes them.
 - **Draft.** `create_substack_draft` can reach two Substack endpoints, image upload and draft creation. Every other endpoint is blocked in the client. [Why I wrote it instead of using an existing server](docs/build-log/0002-substack-integration.md)
 
+<img src="docs/assets/cloud-run-revisions.png" alt="The Underdoc server in Google Cloud Run, with its revisions and the latest one deployed by GitHub Actions" width="800">
+
+The hosted server on Cloud Run. GitHub Actions deploys each revision.
+
 ### Nova, the researcher
 
 [`packages/nova`](packages/nova) turns a topic into queries, searches, scrapes, keeps the useful sources and builds `research.md`. It runs as its own server, with its state in Postgres, and the prompt calls it only when I ask for research. I added a tool that reads a local git repo and cites the file and lines, or the commit, behind every excerpt. It reads committed files only and stays off until `LOCAL_BUILD_ROOT` is set, so a public server never reads its own disk.
@@ -165,6 +169,10 @@ Three agent systems share one source of truth for the voice. The picture at the 
 ### Brown, the writer
 
 [`packages/brown`](packages/brown) is an evaluator-optimizer loop in LangGraph. A writer drafts, a reviewer lists what breaks the rules, and the writer edits, up to three times or until there is nothing left to fix. It refuses to start while the brief has no story, number, mistake and stance. The slop check runs inside the loop, so a banned phrase counts as a review comment. The other seven checks run from the command line.
+
+<img src="docs/assets/opik-brown-run.png" alt="A Brown run in Opik: the draft, then three rounds of reviews and edits, each with its time, cost and tokens" width="800">
+
+One run in Opik: the draft took 50 seconds, and three rounds of review and edits took 160. The whole run cost $0.24.
 
 ### The voice
 
