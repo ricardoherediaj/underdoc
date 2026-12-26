@@ -1,0 +1,210 @@
+[
+  {
+    "slug": "2025-06-08-3-data-driven-strategies-for-football",
+    "bucket": "field-notes",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2025-06-11-5-actionable-tips-and-resources-to",
+    "bucket": "bridge",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2025-06-27-the-art-of-football-data-scouting",
+    "bucket": "explainers",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2025-07-06-the-art-of-football-data-scouting-d2a",
+    "bucket": "explainers",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2025-07-09-how-to-scrape-transfermarkt-with",
+    "bucket": "builds",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2025-07-20-how-to-use-fbref-for-football-scouting",
+    "bucket": "builds",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2025-07-27-building-your-own-football-analytics",
+    "bucket": "builds",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2025-08-12-using-agentic-ides-for-football-analytics",
+    "bucket": "explainers",
+    "split": "validation",
+    "noise_subset": false,
+    "has_research": true,
+    "reserved": false
+  },
+  {
+    "slug": "2025-08-23-the-data-learning-diary-tracking",
+    "bucket": "bridge",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2025-08-31-uv-the-tool-that-helps-you-manage",
+    "bucket": "explainers",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": true
+  },
+  {
+    "slug": "2025-09-29-understanding-model-context-protocol",
+    "bucket": "explainers",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": true,
+    "reserved": false
+  },
+  {
+    "slug": "2025-12-26-building-a-rag-system-that-generates",
+    "bucket": "builds",
+    "split": "validation",
+    "noise_subset": false,
+    "has_research": true,
+    "reserved": false
+  },
+  {
+    "slug": "2025-12-31-a-thank-you-two-ideas-from-a-book",
+    "bucket": "bridge",
+    "split": "few_shot",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2026-01-12-rag-is-a-data-engineering-heavy-problem",
+    "bucket": "builds",
+    "split": "few_shot",
+    "noise_subset": false,
+    "has_research": true,
+    "reserved": false
+  },
+  {
+    "slug": "2026-01-22-farewell-fbref-advanced-stats-when",
+    "bucket": "field-notes",
+    "split": "test",
+    "noise_subset": true,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2026-01-30-from-vibes-to-metrics-how-i-evaluated",
+    "bucket": "builds",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2026-02-10-shipping-a-rag-system-app-to-hf-spaces",
+    "bucket": "builds",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2026-02-21-embrace-your-weirdness",
+    "bucket": "bridge",
+    "split": "test",
+    "noise_subset": true,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2026-03-03-wordalisation-and-context-engineering",
+    "bucket": "builds",
+    "split": "test",
+    "noise_subset": true,
+    "has_research": true,
+    "reserved": false
+  },
+  {
+    "slug": "2026-03-09-how-a-football-framework-for-measuring",
+    "bucket": "explainers",
+    "split": "test",
+    "noise_subset": true,
+    "has_research": true,
+    "reserved": false
+  },
+  {
+    "slug": "2026-05-05-got-interviewed-by-ryan-day-in-his",
+    "bucket": "bridge",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2026-05-26-how-to-use-tool-calling-to-build",
+    "bucket": "builds",
+    "split": "test",
+    "noise_subset": true,
+    "has_research": true,
+    "reserved": false
+  },
+  {
+    "slug": "2026-06-27-venezuelas-earthquake-tragedy-whats",
+    "bucket": "field-notes",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": false
+  },
+  {
+    "slug": "2026-07-12-i-automated-my-personal-finance-tracking",
+    "bucket": "builds",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": false,
+    "reserved": true
+  },
+  {
+    "slug": "2026-08-08-a-claude-skill-to-build-your-own",
+    "bucket": "builds",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": true,
+    "reserved": false
+  },
+  {
+    "slug": "2026-08-17-a-greek-god-and-two-cetaceans-to",
+    "bucket": "builds",
+    "split": "test",
+    "noise_subset": false,
+    "has_research": true,
+    "reserved": false
+  }
+]
