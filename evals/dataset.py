@@ -32,6 +32,8 @@ class SampleLabel(BaseModel):
     has_research: bool = False
     # Used as Brown style examples at generation time, so scoring them would leak.
     reserved: bool = False
+    # Kept for one final confirmation. Tuning on these posts would make that confirmation worthless.
+    sealed: bool = False
 
 
 class Sample(SampleLabel):
@@ -48,6 +50,7 @@ def load_dataset(
     split: Split | None = None,
     noise_subset: bool = False,
     include_reserved: bool = False,
+    include_sealed: bool = False,
     labels_file: Path = LABELS_FILE,
     corpus_dir: Path = CORPUS_DIR,
     briefs_dir: Path = BRIEFS_DIR,
@@ -64,6 +67,8 @@ def load_dataset(
         if noise_subset and not label.noise_subset:
             continue
         if label.reserved and not include_reserved:
+            continue
+        if label.sealed and not include_sealed:
             continue
         brief_dir = briefs_dir / label.slug
         samples.append(

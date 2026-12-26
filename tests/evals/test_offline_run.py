@@ -2,8 +2,8 @@ import pytest
 from pydantic import ValidationError
 
 from evals.dataset import Sample, load_dataset, load_labels
-from evals.judges import BrownMetricJudge, CriterionScore, JudgeVerdict
-from evals.run import compare, run_eval, summarize
+from evals.judges import DEFAULT_JUDGE_MODEL, BrownMetricJudge, CriterionScore, JudgeVerdict, writer_models
+from evals.run import compare, main, run_eval, summarize
 
 
 def sample(slug="post", has_research=True):
@@ -26,7 +26,25 @@ class FakeJudge:
 def test_dataset_has_26_labeled_posts_and_each_one_loads():
     splits = [label.split for label in load_labels()]
     assert {split: splits.count(split) for split in set(splits)} == {"few_shot": 2, "validation": 2, "test": 22}
-    assert len(load_dataset(include_reserved=True)) == 26
+    assert len(load_dataset(include_reserved=True, include_sealed=True)) == 26
+
+
+def test_sealed_posts_stay_out_unless_asked_for():
+    sealed = {label.slug for label in load_labels() if label.sealed}
+    assert len(sealed) == 10
+    assert not sealed & {item.slug for item in load_dataset()}
+    noise = load_dataset(noise_subset=True)
+    assert len(noise) == 5
+    assert {item.bucket for item in noise} == {"builds", "explainers", "bridge", "field-notes"}
+
+
+def test_the_default_judge_does_not_write_the_drafts():
+    assert DEFAULT_JUDGE_MODEL not in writer_models()
+
+
+def test_a_judge_that_writes_the_drafts_is_refused():
+    with pytest.raises(SystemExit):
+        main(["run", "--name", "x", "--judge-model", "google_genai:gemini-3.7-flash"])
 
 
 def test_a_score_outside_zero_to_one_is_refused():
@@ -55,3 +73,19 @@ def test_a_rerun_reuses_cached_drafts_and_verdicts(tmp_path):
         raise AssertionError("the draft was generated again")
 
     assert summarize(run_eval("r", [sample()], never, [FakeJudge([])], out_dir=tmp_path)) == summarize(first)
+
+
+def test_cached_drafts_are_never_reported_under_another_model(tmp_path):
+    run_eval("r", [sample()], lambda s: "draft", [FakeJudge([0.7])], out_dir=tmp_path, generator_name="brown:a")
+    with pytest.raises(ValueError, match="brown:a"):
+        run_eval("r", [sample()], lambda s: "draft", [FakeJudge([0.7])], out_dir=tmp_path, generator_name="brown:b")
+
+
+def test_runs_over_different_posts_or_judges_are_not_compared():
+    one = run_eval("one", [sample("a")], lambda s: "draft", [FakeJudge([0.2])])
+    other_post = run_eval("two", [sample("b")], lambda s: "draft", [FakeJudge([0.9])])
+    other_judge = run_eval("three", [sample("a")], lambda s: "draft", [FakeJudge([0.9])], judge_model="another")
+    with pytest.raises(ValueError, match="different posts"):
+        compare(other_post, one)
+    with pytest.raises(ValueError, match="different judges"):
+        compare(other_judge, one)
