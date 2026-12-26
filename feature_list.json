@@ -436,17 +436,20 @@
       "area": "evals",
       "title": "Online section-survival script with one test",
       "user_visible_behavior": "A script computes the section survival rate between a draft snapshot and the published post.",
-      "status": "not_started",
+      "status": "passing",
       "verification": [
         "uv run pytest evals/ -q passes including the section-survival test",
         "Script run on one real post prints the rate"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-12 uv run pytest evals/ -q: 1 passed. The test covers a heading match that ignores case and punctuation, a renamed heading matched by position whose text was rewritten, a small edit above the 0.7 ratio, and a draft section with no published match; rate 0.5.",
+        "2026-12-12 real post 2026-10-24-mental-cost-of-ai, uv run python -m evals.section_survival drafts/2026-10-24-mental-cost-of-ai/snapshot_brown.md drafts/2026-10-24-mental-cost-of-ai/published_rss.md: 'Section survival rate: 20% (1/5)' (only 'A Short Check for You' survived, ratio 0.85; three headings were renamed and matched by position). Sanity check final_ricardo.md against published_rss.md: 100% (5/5). make survival DRAFT=... PUBLISHED=... prints the same rate."
+      ],
       "certification": [],
       "depends_on": [
         "s3-007"
       ],
-      "notes": "Definition in docs/product/capstone-plan.md section 7."
+      "notes": "Definition in docs/product/capstone-plan.md section 7, amended 2026-12-12: ratio over word tokens with autojunk off (autojunk distorts texts over 200 characters), and the shallowest heading level below H1 when a post has no H2. Command in evals/README.md and make survival. The script needs nothing from s3-007; the depends_on entry is ordering from the plan, not a code dependency. The first 3 posts form the online baseline; this is post 1."
     },
     {
       "id": "s4-001",
