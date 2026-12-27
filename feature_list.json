@@ -174,7 +174,7 @@
       ],
       "certification": [],
       "depends_on": [],
-      "notes": "Resolves assumption A3 (partial). substack-mcp was rejected (ADR 0002); reuse the Python Substack client from s3-004. Publishing stays disabled. Runs in GCP project nova-brown (billing upgraded after the trial). The first cloud run (vgtt2) failed with HTTP 400 because Substack requires filter=draft on GET /api/v1/drafts and wraps the list in 'posts'; fixed. Result: Google's IP is accepted, so assumption A3 holds for a read-only call. Creating a draft from Cloud Run is not tested here."
+      "notes": "Resolves assumption A3 (partial). substack-mcp was rejected (ADR 0002); reuse the Python Substack client from s3-004. Publishing stays disabled. Runs in GCP project nova-brown (billing upgraded after the trial). The first cloud run (vgtt2) failed with HTTP 400 because Substack requires filter=draft on GET /api/v1/drafts and wraps the list in 'posts'; fixed in code. The deployed job still runs image 40a8922 and answers HTTP 400 until it is redeployed with an image built from this fix. Result: Google's IP is accepted, so assumption A3 holds for a read-only call. Creating a draft from Cloud Run is not tested here."
     },
     {
       "id": "s0-008",
