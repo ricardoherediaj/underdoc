@@ -49,6 +49,7 @@ def use_brown_config(config_file: str | os.PathLike[str] | None = None) -> None:
     config = config_file or os.environ.get("CONFIG_FILE") or DEFAULT_BROWN_CONFIG
     path = BROWN_DIR / config if not os.path.isabs(config) else config
     os.environ["CONFIG_FILE"] = str(path)
+    os.environ.setdefault("UNDERDOC_HARNESS_PATH", str(REPO_ROOT / "voice"))  # the slop gate reads its rules there
 
 
 def writer_models(config_file: str | None = None) -> set[str]:

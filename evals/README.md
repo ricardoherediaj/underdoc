@@ -13,7 +13,7 @@ Brown writes a draft for each selected post from its brief, and the judges score
 | `user_intent` | The brief and the research were followed. Only for posts with real research. | `--judge-model` |
 
 ```sh
-# noise: the 5 noise posts, 5 drafts each (paid: Brown writes 25 drafts)
+# noise: the 5 noise posts, 5 drafts each (paid: Brown writes 25 drafts, about $0.21 each at the December 2026 price)
 uv run --all-packages --env-file .env python -m evals.run run --name baseline --noise-subset --repeats 5
 # a later change, against that baseline and its noise
 uv run python -m evals.run compare --new outputs/evals/<new> --baseline outputs/evals/baseline --noise outputs/evals/baseline
