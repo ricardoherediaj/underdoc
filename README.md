@@ -138,8 +138,8 @@ The server, the interview, the approval, the draft tool, the traces, the login a
 | Area | Where it stands |
 | --- | --- |
 | **Sounding like me** | Not there yet. A judge that compares two texts found mine in 26 of 26 pairs: 21 against bland AI rewrites and 5 against Brown's drafts. So the judge works, and Brown is still easy to spot. [How I tested it](docs/build-log/0004-voice-judge-calibration.md) |
-| **A full run** | No published post has gone through the whole chain in this repo. My own interactive approval run is still pending. |
-| **Research** | Nova can read a local repo and cite the source of every excerpt, but no post uses its research yet. The Neon database is set up and empty. |
+| **A full run** | No published post has gone through the whole chain in this repo. The interview and the approval worked on screen in a real run on 26 December 2026. I have not rejected an angle by hand yet. |
+| **Research** | Nova can read a local repo and cite the source of every excerpt, but no published post uses its research yet. The Neon database holds the web research from one test run, for a post that is still a draft. |
 | **The hosted server** | Live, and open only to accounts and clients I allow. It has no Substack session, so drafts are created from my laptop. |
 | **Evals** | The dataset, the judges and the runner exist. The full baseline has not been run. |
 
