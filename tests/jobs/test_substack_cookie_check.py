@@ -36,7 +36,7 @@ def substack(monkeypatch):
 
 
 def test_a_valid_cookie_passes_with_one_read_only_call(substack, capsys):
-    requests = substack(httpx.Response(200, json=[{"id": 1, "draft_title": "private title"}]))
+    requests = substack(httpx.Response(200, json={"posts": [{"id": 1, "draft_title": "private title"}], "hasMore": True}))
     assert main() == 0
     out = capsys.readouterr().out
     assert out.startswith("OK substack cookie check")
@@ -60,7 +60,13 @@ def test_a_rejected_cookie_fails_and_names_the_cookie_or_the_ip(substack, capsys
 
 @pytest.mark.parametrize(
     "response",
-    [httpx.Response(502), httpx.Response(200, text="<html>"), httpx.Response(200, json={"error": "x"}), httpx.ConnectError("down")],
+    [
+        httpx.Response(502),
+        httpx.Response(200, text="<html>"),
+        httpx.Response(200, json={"error": "x"}),
+        httpx.Response(200, json=[]),
+        httpx.ConnectError("down"),
+    ],
 )
 def test_other_failures_exit_non_zero_without_blaming_the_cookie(substack, capsys, response):
     substack(response)
@@ -72,7 +78,7 @@ def test_other_failures_exit_non_zero_without_blaming_the_cookie(substack, capsy
 
 
 def test_missing_credentials_fail_loudly(substack, monkeypatch, capsys):
-    requests = substack(httpx.Response(200, json=[]))
+    requests = substack(httpx.Response(200, json={"posts": []}))
     monkeypatch.setattr(settings, "substack_session_token", None)
     assert main() == 1
     assert "SUBSTACK_SESSION_TOKEN" in capsys.readouterr().err
@@ -81,13 +87,16 @@ def test_missing_credentials_fail_loudly(substack, monkeypatch, capsys):
 
 @pytest.fixture
 def local_server():
-    """A real server that accepts any request: httpx only checks header values once it is connected."""
+    """A real server that, like Substack, answers 400 unless the request filters by draft.
+
+    It has to be real: httpx only checks header values once it is connected.
+    """
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            self.send_response(200)
+            self.send_response(200 if "filter=draft" in self.path else 400)
             self.end_headers()
-            self.wfile.write(b"[]")
+            self.wfile.write(b'{"posts": []}')
 
         def log_message(self, *args):
             pass

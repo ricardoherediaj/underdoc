@@ -162,15 +162,19 @@
       "area": "substack",
       "title": "Substack cookie auth check from a Cloud Run job",
       "user_visible_behavior": "A Cloud Run job confirms that Substack cookie auth works from a datacenter IP, failing loudly otherwise.",
-      "status": "not_started",
+      "status": "passing",
       "verification": [
         "Cloud Run job run log shows an authenticated read-only Substack call",
         "Failure path exits non-zero with a clear message"
       ],
-      "evidence": [],
+      "evidence": [
+        "2026-12-27: Cloud Run job substack-cookie-check (nova-brown, europe-west1), execution substack-cookie-check-4cvxs, real cookie from Secret Manager: 'OK substack cookie check: the authenticated call answered with 1 draft(s)', succeeded. Both executions ran the corrected src/utils/substack_check.py from this change, passed in as a one-time argument override on the image built from main (40a8922).",
+        "2026-12-27: failure path on the same job, execution substack-cookie-check-wdt2r with a made-up cookie: 'FAIL substack cookie check: Substack refused GET /api/v1/drafts (HTTP 403): the cookie was rejected or this IP is blocked. See docs/runbooks/substack-cookie.md.', execution failed (exit 1).",
+        "tests/jobs/test_substack_cookie_check.py: 12 passed. The local test server answers 400 without filter=draft, as Substack does, and 3 tests failed on the old request."
+      ],
       "certification": [],
       "depends_on": [],
-      "notes": "Resolves assumption A3 (partial). substack-mcp was rejected (ADR 0002); reuse the Python Substack client from s3-004. Publishing stays disabled. Runs in GCP project nova-brown (billing upgraded after the trial)."
+      "notes": "Resolves assumption A3 (partial). substack-mcp was rejected (ADR 0002); reuse the Python Substack client from s3-004. Publishing stays disabled. Runs in GCP project nova-brown (billing upgraded after the trial). The first cloud run (vgtt2) failed with HTTP 400 because Substack requires filter=draft on GET /api/v1/drafts and wraps the list in 'posts'; fixed. Result: Google's IP is accepted, so assumption A3 holds for a read-only call. Creating a draft from Cloud Run is not tested here."
     },
     {
       "id": "s0-008",

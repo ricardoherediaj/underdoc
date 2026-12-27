@@ -11,6 +11,8 @@ from ..config.settings import settings
 from .substack import DEFAULT_TIMEOUT, DRAFT_ENDPOINT, SubstackAuthError, SubstackError, SubstackHttpClient
 from .substack_session import SubstackSession
 
+DRAFT_QUERY = {"filter": "draft", "offset": 0, "limit": 1}  # Substack answers 400 without the filter
+
 
 def list_drafts(session: SubstackSession | None) -> list[object]:
     """The newest draft of the publication, as a list. Substack answers 403 without a valid cookie."""
@@ -19,7 +21,7 @@ def list_drafts(session: SubstackSession | None) -> list[object]:
     cookie = f"substack.sid={token}; connect.sid={token};"
     url = f"{settings.substack_publication_url.rstrip('/')}{DRAFT_ENDPOINT}"
     try:
-        response = httpx.get(url, params={"offset": 0, "limit": 1}, headers={"Cookie": cookie}, timeout=DEFAULT_TIMEOUT)
+        response = httpx.get(url, params=DRAFT_QUERY, headers={"Cookie": cookie}, timeout=DEFAULT_TIMEOUT)
     except httpx.HTTPError as error:
         raise SubstackError(f"Substack GET {DRAFT_ENDPOINT} request failed: {type(error).__name__}") from None  # httpx quotes headers
     if response.status_code in (401, 403) or response.is_redirect:
@@ -32,6 +34,7 @@ def list_drafts(session: SubstackSession | None) -> list[object]:
         data = response.json()
     except ValueError as error:
         raise SubstackError(f"Substack GET {DRAFT_ENDPOINT} returned invalid JSON") from error
-    if not isinstance(data, list):
-        raise SubstackError(f"Substack GET {DRAFT_ENDPOINT} answered with {type(data).__name__}, expected a list of drafts")
-    return data
+    posts = data.get("posts") if isinstance(data, dict) else None
+    if not isinstance(posts, list):
+        raise SubstackError(f"Substack GET {DRAFT_ENDPOINT} answered without a list of drafts")
+    return posts
