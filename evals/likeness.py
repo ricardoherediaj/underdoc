@@ -39,8 +39,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from evals.dataset import REPO_ROOT, load_dataset
-from evals.judges import BrownMetricJudge
+from evals.dataset import REPO_ROOT, Sample, load_dataset
+from evals.judges import BrownMetricJudge, CriterionScore, JudgeVerdict
 
 DATASET_DIR = REPO_ROOT / "packages" / "brown" / "inputs" / "evals" / "underdoc_dataset"
 IMPOSTOR_DIR = REPO_ROOT / "packages" / "brown" / "inputs" / "evals" / "dataset" / "data"
@@ -345,6 +345,28 @@ def rewrite(writer: Writer, template: str, text: str, folder: Path, label: str) 
         folder.mkdir(parents=True, exist_ok=True)
         path.write_text(writer(prompt), encoding="utf-8")
     return path.read_text(encoding="utf-8")
+
+
+class LikenessJudge:
+    """Offline eval score: the share of a draft's passages that the judge takes for Ricardo's writing."""
+
+    name = "likeness"
+
+    def __init__(self, ask: Judge) -> None:
+        self.ask = ask
+        self.references = references()
+
+    def applies(self, sample: Sample) -> bool:
+        return True
+
+    def __call__(self, sample: Sample, draft: str) -> JudgeVerdict:
+        found = passages(draft)
+        if not found:
+            raise ValueError(f"the draft of {sample.slug} has no passage long enough to judge")
+        with ThreadPoolExecutor(4) as pool:
+            accepted = list(pool.map(lambda passage: judge_single(self.ask, self.references, passage), found))
+        score = CriterionScore(name="passages", score=sum(accepted) / len(found), reason=f"{sum(accepted)} of {len(found)} accepted")
+        return JudgeVerdict(metric=self.name, criteria=[score])
 
 
 def score_rules(items: list[Item], judge_model: str) -> dict[str, dict[str, float]]:

@@ -106,7 +106,3 @@ class BrownMetricJudge:
             metric=self.name,
             criteria=[CriterionScore(name=r.name.removeprefix(f"{self.name}_"), score=r.value, reason=r.reason or "") for r in results],
         )
-
-
-def build_judges(names: list[str], judge_model: str = DEFAULT_JUDGE_MODEL) -> list[Judge]:
-    return [BrownMetricJudge(name, judge_model) for name in names]

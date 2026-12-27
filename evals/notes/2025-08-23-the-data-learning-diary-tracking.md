@@ -1,0 +1,51 @@
+- People tend to assume writing must be something big: a groundbreaking piece, a scientific paper, an encyclopedia
+- Reality: it's much simpler than that
+- Writing = versatile tool, works for almost any purpose
+- Examples: short fiction, lists so you don't forget, journaling
+- Besides this newsletter and posting content online, a favorite use of mine: logging what I learn each week
+- Believe it helps readers move forward in learning, projects, overall career
+- Started in tech fairly recently, data science specifically
+- First workday: received laptop, a pen and a little notebook
+- My first reaction: why do I need this? Everything will live in my IDE, I won't forget things
+- Turned out I was very wrong
+- While moving through projects and meetings, the notebook rescued me
+- Used it to sort my thinking before presenting results in meetings
+- Used it to capture main points from daily standups and sprints
+- Used it to flag important results and suggestions from colleagues
+- Used it to write down next steps
+- Used it to jot down new things to learn — one of my favorite uses
+- Notebook and its contents became steadily more central to my daily workflow
+- Eventually wanted an upgrade: moved note taking into digital as well
+- Picked Notion as main place to store notes
+- Notion categories: Work Projects (summaries of meetings, deadlines, progress, pain points, next steps)
+- Category: Personal Projects
+- Category: Learning (courses, tools, new tech, etc.)
+- Category: Newsletter post ideas
+- Category: notes on books, technical and non-technical
+- Every note gets assigned a category — tidied up the chaos building up in the paper notebook
+- Realization: I was writing down what I learned and implemented each week but not reflecting on it or documenting it in depth
+- Opinion: documenting your learning process matters
+- Makes you conscious of what you're applying, the experiments that failed, and the eventual success
+- So I made a dedicated category: The Data Learning Diary
+- Diary = a simple standalone page in Notion, filled with what I learned that week
+- My process has 3 steps
+- Step 1: spot something I want to learn → write down the topic
+- Step 2: study the topic, apply the Feynman technique — write a plain-language summary to test my understanding → save that summary
+- Sometimes afterwards I ask Claude or ChatGPT to explain hard concepts
+- Step 3: when relevant to the project, apply it immediately → log every step: goal, first implementation, experiments that failed, what worked and what didn't
+- Do this every day, so by week's end I have a list of everything I covered
+- Shared a Notion screenshot of last week's diary as an example
+- Notion tip: 'toggle' lists let you write inside each item and nest them — handy for subcategories
+- On Friday: reviewed each item learned Monday through Friday, checked my documentation, reread it to recall
+- Took roughly 20-30 minutes at end of day
+- Felt like a strong way to cement the knowledge
+- Letting your mind process the whole week can feel overwhelming initially, but helps the brain consolidate what you learned
+- Opinion: building your own note-taking method pays off long term
+- Can compound; helps you move forward when stuck, grasp concepts better, then apply them or swap them for alternatives better suited to your project — your call
+- Takeaway: early in a data career or more senior, writing and organizing notes improves retention of daily info
+- Takeaway: any tool works, paper or digital — what matters is one you're comfortable with
+- Takeaway: write daily, just a few thorough lines on what you learned; reserve some minutes at week's end to review
+- Takeaway: use AI to make it easier — summarizing, understanding, reframing ideas
+- By end of week you see the bigger picture and can tweak your method for next time
+- Invite readers to comment with other useful note-taking methods
+- Newsletter name: The NetPass

@@ -89,3 +89,8 @@ def test_runs_over_different_posts_or_judges_are_not_compared():
         compare(other_post, one)
     with pytest.raises(ValueError, match="different judges"):
         compare(other_judge, one)
+
+
+def test_only_known_posts_can_be_picked():
+    with pytest.raises(SystemExit):
+        main(["run", "--name", "x", "--posts", "no-such-post"])

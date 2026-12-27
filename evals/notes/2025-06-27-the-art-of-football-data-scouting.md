@@ -1,0 +1,65 @@
+- Moneyball: originally a book, later a film starring Brad Pitt
+- Moneyball story: Oakland Athletics reached the playoffs despite a small budget
+- Athletics' edge was data: skipped star names, found undervalued players, bought cheap, sold for more, all driven by math/stats
+- Same ideas only fairly recently started reshaping European football
+- Brentford and Midtjylland: use data to find overlooked talent and build squads that outperform their means
+- Rasmus Ankersen (ex-sporting director, Brentford): they target players with untapped potential and study their circumstances to learn why it hasn't shown yet; compares it to buying a stock that's priced too low and selling it later at a profit
+- My view: scouting today goes beyond watching matches; data reveals what rivals overlook and turns that into results
+- Data = an asset; cuts through noise, narrows focus to players who suit the team's needs
+- Payoff: better decisions, fewer failed signings, more value per euro/pound/dollar
+- My case study: Como 1907, a Serie A club on the way up
+- My aims: use performance metrics to dissect the current squad, understand their transfer approach, identify players in Europe's top 5 leagues who could raise their level
+- Process starts with questions: what's the game model and how do they play across phases?
+- Question: which metrics are most relevant to their style?
+- Question: how do they compare with the rest of the league?
+- Question: what's their transfer record and scouting philosophy?
+- Key question: who could be signed to take the squad up a level?
+- Data source: Driblab Pro (scouting platform for professionals)
+- Driblab Pro access comes through Scouting360 course (Objetivo Analista)
+- Step 1: general overview of Como as a kind of presentation card
+- Step 2: general variables analysis — squad age profile, xG for/against, zones of attack, zones of shots, assists for/against
+- Como is a young side, average age 26
+- Big squad investment across the last two transfer windows
+- Coach Cesc Fábregas, attacking philosophy; finished 10th in the league
+- Preferred formation: 4-2-3-1
+- Could push for European qualification
+- Most minutes, top 3: Jean Butez, Nico Paz, Kempf
+- Attack zone maps + xG per shot maps give quick view of attacking
+- Attack mainly through the middle: 66.5% of possessions end in the central zone
+- Defensively the season was mixed: some games they out-created opponents in volume and quality of chances, others they were beaten defensively, plenty of even games too
+- Team could be dangerous going forward yet also exposed at the back
+- Chart used: xG vs. xG against
+- Then split analysis by phase of play to benchmark against Serie A peers
+- Attack: build-up through the centre, key creators like Nico Paz
+- Attack weakness: lots of shots but low xG per shot (poor shot quality)
+- Moving ball into final third: average versus the league
+- Vs Serie A: roughly league average on most metrics
+- Stand out for ball progression, shot volume, touches in opponent box
+- Need to improve: aerial duels and threat from set pieces
+- Defence: press high, win the ball in advanced areas; among Serie A's best for pressing intensity (PPDA)
+- Pressing drops after half-time, so more goals conceded late in matches
+- Allow few shots in total, but chances conceded tend to be good ones (high xG per shot against)
+- Strong defending set pieces: lowest set-piece xG conceded in the league
+- Lesson: begin wide, then narrow down — general metrics for trends, then per-phase split and league comparison to find strengths/weaknesses
+- Squad evaluation: need to know how they play and where improvement is needed to see what's required
+- Again used guiding questions and split by game phase
+- Possession/build-up: exit from the back through defenders + midfielders (Nico Paz, Goldaniga, Da Cunha) → centralised play
+- Progression mostly central; wingers Strefezza, Diao, Fadera underused for dribbles and crosses
+- Room to improve: generate more threat from wide areas
+- Cutrone: highest number of box touches; Strefezza more efficient on fewer touches
+- Only Gabrielloni and Douvikas regularly produce high-quality shots; most starters below average on shot quality
+- Charts used: bar charts and scatter plots of squad attacking output
+- Pressing/recoveries: high press, advanced recoveries led by Nico Paz, Strefezza, Da Cunha
+- More goals conceded in second halves, probably fatigue plus lower pressing intensity
+- Strong in aerial duels: keepers Reina and Butez, centre-backs Dossena and Enghardt
+- Goldaniga and Dossena stand out for interceptions
+- Goldaniga key to launching attacks from the back and progressing ball upfield, backed by Da Cunha
+- Como strengths summary: good build-up, intense press, genuine chance creation
+- Como needs: more width, better finishing/shot conversion, more aerial presence in the box
+- Data shows where to improve
+- Next step: identify the 'who' — shortlist of transfer targets
+- Each target to be matched to positions and criteria fitting Como's game model
+- Shortlist to come in my next article
+- Newsletter: The NetPass
+- Comments link: https://ricardoheredia.substack.com/p/the-art-of-football-data-scouting/comments
+- Post had 12 likes

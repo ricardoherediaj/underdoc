@@ -1,0 +1,134 @@
+- Before this project, my process for post match reports ran on gut feeling ('vibes')
+- Old process: one huge prompt, LLM analyzes the match, I read the output and decide it's 'good enough'
+- Fine as a starting point, but trustworthy output needs subjective AND objective evaluation, start to finish
+- Looked at several approaches, picked Evaluation Driven Development (EDD)
+- EDD came from Hugo Bowne-Anderson (https://open.substack.com/users/63978139-hugo-bowne-anderson?utm_source=mentions), Decoding AI Magazine (https://open.substack.com/pub/decodingml)
+- Decoding AI article 'Escaping POC Purgatory' — on evaluation-driven development of AI systems — https://www.decodingai.com/p/escaping-poc-purgatory-evaluation
+- Core EDD idea: can't optimize what isn't measured
+- Evaluation isn't the last step; the test harness is built before the system is done
+- Engineered my prompts via EDD, 3 steps
+- Step 1, metrics: Retrieval Accuracy, Faithfulness, Tactical Insights rules
+- Step 2, optimization loop: Prompt V1.0 (slower, 1800 tokens, somewhat costlier) → Prompt V3.5 (360 tokens, nearer my target)
+- Step 3, results: serious bugs caught early
+- Golden Dataset = matches_gold.json; how I built it is in my previous article (https://www.google.com/search?q=LINK_TO_PREVIOUS_ARTICLE)
+- Must grasp the reason the eval dataset exists
+- Traditional SDLC: unit tests written from known inputs and expected outputs
+- Traditional dev per the Decoding AI article diagram: linear, testable, predictable
+- LLMs are non-deterministic: identical input can give two different outputs, so 'expected output' is hard to define
+- Result: GenAI app lifecycle is more dynamic, more iterations through development and on to production
+- Per the article diagram: evaluation & monitoring belong in the process from the first day
+- To counter non-determinism I wanted to grade responses against the answers I expected
+- Mixed football knowledge with tech to make a source of truth I trust 100% → the Golden Dataset
+- Golden Dataset = ground truth, like a teacher's answer key; exact stats for each match, previously validated with Pydantic
+- Without it I'd just be guessing and fully reliant on the LLM
+- With the answer key ready, next need: automate grading
+- Human evaluation can't scale like an LLM can → chose LLM-as-a-Judge
+- Chip Huyen, book 'AI Engineering' (Huyen, 2024): AI-as-judge = key evaluation approach, esp. for complex metrics, e.g. factual consistency of a response with the full context
+- Lets evaluation be automated rather than only manual review
+- Analyst model: Claude 3 Haiku — quick, low-cost (~$0.0001/query), drafts the report
+- Haiku trade-off for speed: sometimes misses nuance or hallucinates stats
+- Judge model: Claude 3.5 Sonnet — more capable, slower, costlier; scores the report, flags those problems
+- Judge only runs in evaluation, not production → rigorous testing without blowing the API budget
+- Why Anthropic: honestly, leftover credit from earlier experiments I wanted to use up
+- Could have used Gemini, OpenAI, anything; any bigger model works, even a local one via Ollama
+- Wanted the reason behind a report's failure: hallucination? charts ignored? other?
+- Framework measures 3 dimensions
+- Metric 1: Retrieval Accuracy (30%) — was the correct match found?
+- Early problem: reports analyzed the wrong match or mixed team stats
+- Example: asked for 'Ajax vs. Telstar', got 'Ajax vs. Heracles'
+- Retrieval check verifies exact requested match via metadata filtering
+- Roughly deterministic: right match = 100%, wrong = 0%
+- Retrieval Accuracy result: 100%
+- Metric 2: Faithfulness (30%) — numbers accurate?
+- Guardrail against hallucinated/invented stats
+- Early examples: report said 'Ajax had 73% possession', real value 64.3%; 'Player #14 made 28 passes', real value 23
+- Judge extracts each number in the report via regex, verifies vs matches_gold.json
+- Number not found in source data = hallucination = faithfulness fail
+- Faithfulness result: 99.4%
+- Metric 3: Tactical Insight (40%) — tactically sound analysis?
+- Split into 4 measurable parts
+- Specificity (10%): concrete evidence? tallies references such as exact percentages, player IDs, tactical metrics
+- Visual Grounding (10%): references what visualizations really display? e.g. Passing Network with Player #14 as hub, vs generic commentary; ties text to visuals
+- Terminology (10%): proper football vocabulary? judge compares terms with tactical_rules.py (e.g. 'PPDA', 'Field Tilt', 'Verticality', 'Progressive Passes'), steers clear of generic concepts
+- Relevance (10%): answers the user's real question? pressing question shouldn't get a passing accuracy answer
+- Report can be factually perfect (Faithfulness 100%) yet tactically shallow (Tactical Insight 40%)
+- Tactical Insight result: 95.0%
+- Question nagging me from day one: how to prove mathematically that a report is tactically sound?
+- Goal: convert stats + tactical dashboards of post-match analyses into text with explanations, so LLM can't guess what stats mean
+- Needed to teach the system the coordinates in WhoScored and Fotmob data, how they're computed, and how mplsoccer displays them on pitch visualizations
+- Built tactical_rules.py: translates the visualizations back into textual logic
+- Example: explicit Verticality thresholds in def interpret_verticality(verticality: float) -> str
+- verticality > 50 → "direct vertical passing - quick transitions"
+- verticality > 35 → "balanced build-up"
+- else → "patient possession-based build-up"
+- Scenario: Ajax verticality 72%
+- Judge fails bad output 'Ajax played patiently.' — 72% > 50% means it must be direct
+- Good output (Ajax: direct game, quick transitions) → judge passes
+- 'Patient build-up' for 72% verticality = vague description
+- Judge verifies numbers are present AND tactical wording aligns with what tactical_rules.py says they mean
+- Analogy: tactical_rules.py = rubric, judge = grader applying it
+- Rules may change later — add or readapt as wanted; this was a first attempt at making the harness more trustworthy
+- Weighted rubric scores each report out of 10
+- Formula: Weighted Score = (Retrieval × 0.30) + (Faithfulness × 0.30) + (Specificity × 0.15) + (Visual Grounding × 0.15) + (Terminology × 0.15) + (Relevance × 0.15) + (Conciseness × 0.10)
+- Production-ready threshold: ≥ 7.0/10
+- Notable case: excellent tactical analysis, yet of the wrong match
+- Query: 'Analyse Feyenoord vs Ajax match'; retrieved: Feyenoord vs FC Volendam
+- Screenshot taken from the live demo
+- Report content: Feyenoord territorial dominance, avg team position 62.4m against 33.9m
+- Report: home PPDA 9.2 (more aggressive pressing) vs Volendam 15.36; consistent offensive pressure, controlled possession
+- Report: Feyenoord 37 shots, 4.82 xG vs Volendam 9 shots, 0.83 xG
+- Report: ~0.13 xG per Feyenoord shot vs Volendam 0.09
+- Report: progressive passes 156 vs 114
+- Report: 5 high press events against 3, disrupting opponent build-up
+- Report: defensive line at 13.0m against 8.6m → further advanced, proactive defensive structure
+- Report: total passes 513 vs 429 + better progressive passing → systematic ball progression, territorial domination, match control
+- Report section headers: (1) Match Overview (2) xG & Shot Efficiency (3) Pressing & Progression (4) Key Tactical Insight
+- Judge: Retrieval 0/10 (30%) — incorrect match (Ajax wanted, Volendam returned)
+- Judge: Faithfulness 10/10 (30%) — every number checked for the Feyenoord vs Volendam match
+- Judge: Specificity 10/10 (15%) — packed with precise metrics (156 progressive passes, 4.82 xG, 9.2 PPDA, 62.4m)
+- Judge: Visual Grounding 9/10 (15%) — refers to positional data and tactical patterns
+- Judge: Terminology 10/10 (15%) — flawless use of PPDA, xG/shot, progressive passes, defensive line
+- Judge: Relevance 10/10 (15%) — strong explanation of tactical dominance
+- Judge: Conciseness 10/10 (10%) — slightly over at 220 words, but acceptable
+- Final weighted score 6.7/10 → FAILED
+- This kind of failure is dangerous in production
+- From commentary alone, system seems to have nailed it — yet it's the wrong match
+- Likely cause: vector DB — embeddings of 'Feyenoord vs FC Volendam' and 'Feyenoord vs Ajax' had high enough similarity, or metadata filter failed to catch it
+- Lacking retrieval check, it'd get 9.5/10 purely on analysis quality, yet be useless — not the user's request
+- A coach asking about Ajax would decide wrongly using Volendam data
+- Fix: stricter metadata filters + explicit verification of team names at retrieval
+- That's the reason matches_gold.json exists: confirm the exact requested match is analyzed
+- Good report (all three dimensions right) scores ≥9.0/10
+- Good profile: Retrieval 10/10 correct match; Faithfulness 10/10 every number checked against matches_gold.json
+- Good profile: Tactical Insight 9-10/10 on all four checks; Conciseness 10/10, below 200 words (a bit longer OK)
+- Judge auto-validates over all 108 dataset matches, catching what manual review would miss
+- 3 failure patterns surfaced
+- Failure 1: retrieval wrong (Feyenoord vs Volendam) → stricter metadata filtering
+- Failure 2: shallow analysis, generic, no specific metrics/insights → prompt tweaks emphasizing specificity
+- Failure 3: hallucinated stats → catch them early within the data engineering pipeline
+- Lesson: replace subjective 'does this sound good?' with objective 'does it score ≥7.0/10?'
+- Lesson: numerical verification + tactical interpretation = move from vibes-based dev to EDD
+- Lesson: a system can sound smart and be totally wrong; this catches errors automatically from the start
+- With harness in place I could, in parallel, measure what really worked
+- Tried prompts in Anthropic Console prior to writing code
+- Each iteration scored on the 10-match eval dataset
+- Screenshot: Claude Console with the winning V3.5 system prompt
+- V1.0: 1800 tokens, quality 5.0/5.0 — everything explicit, verbose
+- V2.0: 800 tokens, quality 3.2/5.0 — cut too much, quality dropped hard
+- V3.0: 400 tokens, quality 3.8/5.0 — structured sections re-added
+- V3.5: 360 tokens, quality 4.9/5.0 — winner
+- Prompt testing workflow in my repo: ⚽ Football RAG Intelligence — https://github.com/ricardoherediaj/football-rag-intelligence/tree/main/prompts
+- V3.5 prompt spells out metric meanings, e.g. lower PPDA = pressing more aggressive; higher position values = positioning further forward
+- V3.5 mandates section headers: (1) Match Overview (2) xG & Shot Efficiency (3) Pressing & Progression (4) Key Tactical Insight
+- V3.5 length limit: '180-220 words' instead of 'be concise'
+- Outcome: 80% fewer tokens; cost per query ~$0.0018 → $0.0004
+- GenAI systems need a set of best practices; these are the ones I used
+- Practice: evaluate first, optimize later — judge built before prompt iteration and before the vector DB, so every change is measured and responses match my data
+- Practice: prompt-first design — Prompt V3.5 designed before the ChromaDB schema, to reduce retrieval-generation mismatch
+- Ideal: metadata aligned with what the prompt needs
+- Practice: pre-calculate at ingestion — 38 tactical metrics computed during ingestion
+- Benefits: quick rebuilds when logic changes, simpler RAG pipeline, fewer tokens, stable prompts
+- Evaluation needed at each step of building systems
+- EDD → fewer tokens, data-driven analysis instead of vibes, automated validation → more trustworthy working product
+- Hope it helps readers think about evaluating their own systems
+- Want to hear readers' other approaches for evaluating RAG/LLM/Agentic apps

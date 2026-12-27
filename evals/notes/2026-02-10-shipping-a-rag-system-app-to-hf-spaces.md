@@ -1,0 +1,50 @@
+- Last part of my series: a RAG setup auto-producing tactical post-match football reports — https://substack.com/@theunderdoc/p-182493528
+- Prior article, data pipeline focus: RAG as a data-engineering-heavy challenge; constructing a football ETL for AI — https://ricardoheredia.substack.com/p/rag-is-a-data-engineering-heavy-problem?r=56fjux
+- Prior article, assessing prompt + system outputs via EDD: moving from vibes to metrics in evaluating a football RAG system — https://ricardoheredia.substack.com/p/from-vibes-to-metrics-how-i-evaluated
+- This one: the difficulties of designing the UI people interact with, aiming for maximum comfort for users
+- Closes out how I built the MVP
+- I'm growing the MVP into an automated data platform producing football post-match reports, runnable on a user's own computer
+- All code + new releases on GitHub: Football RAG Intelligence — https://github.com/ricardoherediaj/football-rag-intelligence
+- Gradio = open-source Python framework; quick build/deploy of interactive web UIs for data pipelines and ML models
+- In my Football RAG platform, Gradio is a light presentation layer linking the user to backend logic (pipelines, LLM orchestration)
+- Goal at this phase: simplicity
+- Picked Gradio instead of Streamlit
+- Reason 1: no script rerun on every retrieval
+- Reason 2, API capabilities: Gradio auto-creates a REST API for the interface → UI treated as modular, not a monolith
+- Reason 3, LLM integration: Gradio's `ChatInterface` built for RAG's conversational style → time went to prompt optimization, not widget building
+- Reason 4, fast iteration: with 108 matches, full DB rebuild + UI refresh took seconds
+- Might switch to a different frontend later; Gradio sufficed to validate the idea
+- Hosting: HuggingFace Spaces — easiest option for putting AI/ML demos online, no need to turn into a dedicated DevOps engineer
+- Spaces is essentially managed hosting; you put your Gradio app there
+- GitHub-style deployment: push code to a repo → Spaces builds the container automatically and serves it at a public URL
+- Seamless integration: built natively for the ecosystem, so Gradio environment + Python deps handled without extra setup
+- Free tier: ideal sandbox for the MVP; gave me a public shareable URL with generous CPU compute
+- Reality check MVP vs production: Gradio made UI easy, but getting to 'industrial-grade' surfaced some technical problems
+- Issue 1, deployment binary bug: vector store binaries acted differently on Mac vs Linux env in Spaces
+- Fix: standardize with uv and clean lockfiles
+- Issue 2, the $0 intent routing trick: had to save tokens from day one → built a Smart Router
+- Router: questions (e.g. how a team played, or why it posted metric X in that match) → passed to LLM for tactical analysis
+- Router: visualization commands (e.g. request for the match's passing network plot) → bypass LLM, trigger my Matplotlib visualizers, no cost
+- 'Airlock' ETL (covered before): separating ingestion from UI let me catch data bugs before users saw them
+- Example bug caught: 'Home/Away swap' corrupting team stats
+- Shared screenshots of current frontend on HF Spaces
+- Main lesson from building GUI + deploying MVP: 90% is Data Engineering, AI part is only the tip
+- Need well-built plumbing so retrieval is meaningful and users get valuable info via a comfortable UI
+- Precompute everything: 38 tactical metrics calculated during ETL → instant retrieval
+- Validate with data contracts (Pydantic) before passing data downstream
+- Keep GUI simple for fast adoption
+- Shared final architecture diagram
+- Demo live, concept validated → expanding beyond 108 matches toward 1,000+
+- Will document that process; next series is about moving to proper infrastructure
+- Next stack: MinIO, local S3-compatible object storage
+- Next stack: Dagster to orchestrate pipelines
+- Next stack: dbt + DuckDB for analytical workloads
+- Next stack: all on-premise via Docker services
+- Next stack: Modal free tier → serverless LLM inference, cloud GPUs
+- Goal: automated data platform generating tactical post-match reports for any game, entirely on own machine, cheap cloud for heavy lifting
+- Followers now have a blueprint: functioning RAG system plus documented engineering decisions
+- Next series starting soon
+- Asking readers to comment which architecture part they want me to go deeper on
+- Code link: Football RAG Intelligence GitHub Repository — https://ricardoheredia.substack.com/p/link
+- Live demo link: HuggingFace Spaces — https://ricardoheredia.substack.com/p/link
+- Newsletter: The Underdoc
