@@ -15,14 +15,17 @@ from .substack_session import SubstackSession
 def list_drafts(session: SubstackSession | None) -> list[object]:
     """The newest draft of the publication, as a list. Substack answers 403 without a valid cookie."""
     SubstackHttpClient.from_settings(session)  # same missing-setting errors as the draft client
-    cookie = f"substack.sid={session.token}; connect.sid={session.token};"
+    token = session.token.strip()  # a secret stored with a trailing newline is an illegal header value
+    cookie = f"substack.sid={token}; connect.sid={token};"
     url = f"{settings.substack_publication_url.rstrip('/')}{DRAFT_ENDPOINT}"
     try:
         response = httpx.get(url, params={"offset": 0, "limit": 1}, headers={"Cookie": cookie}, timeout=DEFAULT_TIMEOUT)
     except httpx.HTTPError as error:
-        raise SubstackError(f"Substack GET {DRAFT_ENDPOINT} request failed: {error}") from error
+        raise SubstackError(f"Substack GET {DRAFT_ENDPOINT} request failed: {type(error).__name__}") from None  # httpx quotes headers
     if response.status_code in (401, 403) or response.is_redirect:
-        raise SubstackAuthError(f"Substack rejected the session cookie on GET {DRAFT_ENDPOINT} (HTTP {response.status_code})")
+        raise SubstackAuthError(
+            f"Substack refused GET {DRAFT_ENDPOINT} (HTTP {response.status_code}): the cookie was rejected or this IP is blocked"
+        )
     if response.is_error:
         raise SubstackError(f"Substack GET {DRAFT_ENDPOINT} returned HTTP {response.status_code}")
     try:

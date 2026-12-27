@@ -59,8 +59,8 @@ The Cloud Run job `substack-cookie-check` makes one read-only call (list drafts)
 
 1. Store the cookie once, without showing it: `read -rs COOKIE; printf '%s' "$COOKIE" | gcloud secrets create substack-session-cookie --project nova-brown --data-file=-; unset COOKIE`.
 2. Let the job's service account read that secret (role `roles/secretmanager.secretAccessor` on `substack-session-cookie`).
-3. Deploy with an image that is already in Artifact Registry: `scripts/deploy_cookie_check.sh <image:tag>`.
-4. Run it with the command the script prints and read the job's log.
+3. Deploy with an image from Artifact Registry built after the job was merged (older images do not have it): `SUBSTACK_PUBLICATION_URL=<url> SUBSTACK_USER_ID=<digits> scripts/deploy_cookie_check.sh <image:tag>`.
+4. Run it with the command the script prints and read the job's log. A refusal (HTTP 401, 403 or a redirect) means the cookie was rejected or Google's IP is blocked: if the same cookie works from your laptop, it is the IP.
 
 ## Refresh it
 
