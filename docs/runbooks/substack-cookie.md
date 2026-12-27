@@ -53,6 +53,15 @@ Never paste the cookie into an issue, a PR, a commit, a chat log or a test. Anyo
 
 A different HTTP error (5xx) or a message about an unexpected payload points at Substack itself or a changed endpoint, not the cookie. Refreshing will not help; use the export and check ADR 0002 against the current editor requests.
 
+## Check it from the cloud
+
+The Cloud Run job `substack-cookie-check` makes one read-only call (list drafts) to prove the cookie works from a datacenter IP. It exits 1 with a line starting with `FAIL` when it does not. It never creates, changes or publishes anything.
+
+1. Store the cookie once, without showing it: `read -rs COOKIE; printf '%s' "$COOKIE" | gcloud secrets create substack-session-cookie --project nova-brown --data-file=-; unset COOKIE`.
+2. Let the job's service account read that secret (role `roles/secretmanager.secretAccessor` on `substack-session-cookie`).
+3. Deploy with an image from Artifact Registry built after the job was merged (older images do not have it): `SUBSTACK_PUBLICATION_URL=<url> SUBSTACK_USER_ID=<digits> scripts/deploy_cookie_check.sh <image:tag>`.
+4. Run it with the command the script prints and read the job's log. A refusal (HTTP 401, 403 or a redirect) means the cookie was rejected or Google's IP is blocked: if the same cookie works from your laptop, it is the IP.
+
 ## Refresh it
 
 Local with Chrome: log in to Substack again in Chrome and rerun the tool; it reads the fresh cookie. The steps below are for the env token.
