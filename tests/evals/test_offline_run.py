@@ -1,7 +1,12 @@
+import os
+import subprocess
+import sys
+from importlib.util import find_spec
+
 import pytest
 from pydantic import ValidationError
 
-from evals.dataset import Sample, load_dataset, load_labels
+from evals.dataset import REPO_ROOT, Sample, load_dataset, load_labels
 from evals.judges import DEFAULT_JUDGE_MODEL, BrownMetricJudge, CriterionScore, JudgeVerdict, writer_models
 from evals.run import compare, main, run_eval, summarize
 
@@ -89,3 +94,31 @@ def test_runs_over_different_posts_or_judges_are_not_compared():
         compare(other_post, one)
     with pytest.raises(ValueError, match="different judges"):
         compare(other_judge, one)
+
+
+def test_only_known_posts_can_be_picked():
+    with pytest.raises(SystemExit):
+        main(["run", "--name", "x", "--posts", "no-such-post"])
+
+
+@pytest.mark.skipif(find_spec("brown") is None, reason="needs packages/brown: uv sync --all-packages")
+def test_the_brown_generator_loads_brown_from_the_repo_root():
+    """In a fresh process: Brown reads its config, with relative paths, when it is first imported."""
+    code = """
+import os
+from evals.generators import BrownGenerator
+from evals.dataset import load_dataset
+
+os.environ.pop("CONFIG_FILE", None)
+generator = BrownGenerator()
+
+def stop(self, *_args):
+    raise SystemExit("brown loaded")
+
+import langgraph.pregel
+langgraph.pregel.Pregel.ainvoke = stop
+generator(load_dataset(noise_subset=True)[0])
+"""
+    environment = {key: value for key, value in os.environ.items() if key not in ("CONFIG_FILE", "UNDERDOC_HARNESS_PATH")}
+    done = subprocess.run([sys.executable, "-c", code], check=False, cwd=REPO_ROOT, env=environment, capture_output=True, text=True)
+    assert "brown loaded" in done.stderr

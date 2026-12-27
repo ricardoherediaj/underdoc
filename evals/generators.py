@@ -27,12 +27,13 @@ class BrownGenerator:
         use_brown_config(config_file)
 
     def __call__(self, sample: Sample) -> str:
-        from brown.builders import build_short_term_memory
-        from brown.config_app import get_app_config
-        from brown.workflows import build_generate_article_workflow
-        from langchain_core.runnables.config import RunnableConfig
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(BROWN_DIR):
+            # Brown reads its config when it is imported, and the paths in it are relative to packages/brown.
+            from brown.builders import build_short_term_memory
+            from brown.config_app import get_app_config
+            from brown.workflows import build_generate_article_workflow
+            from langchain_core.runnables.config import RunnableConfig
 
-        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(BROWN_DIR):  # config paths are relative to packages/brown
             work_dir = Path(tmp)
             (work_dir / "article_guideline.md").write_text(sample.guideline, encoding="utf-8")
             (work_dir / "research.md").write_text(sample.research, encoding="utf-8")

@@ -1,7 +1,8 @@
 import json
 
 from evals import likeness
-from evals.likeness import Pair, PairVerdict, Rate, SingleVerdict
+from evals.dataset import Sample
+from evals.likeness import LikenessJudge, Pair, PairVerdict, Rate, SingleVerdict
 
 PROSE = " ".join(["I built this scraper over a weekend and it broke twice."] * 10)
 
@@ -98,3 +99,13 @@ def test_claude_judge_runs_without_tools_outside_the_repo(monkeypatch):
     assert likeness.claude_judge("some-model")("system", "prompt", SingleVerdict).same_author is False
     assert seen["command"][seen["command"].index("--tools") + 1] == ""
     assert str(likeness.REPO_ROOT) not in seen["cwd"]
+
+
+def test_likeness_of_a_draft_is_the_share_of_passages_the_judge_accepts():
+    def ask(_system, prompt, _schema):
+        return SingleVerdict(evidence="", same_author="twice" in prompt.split("Did the same author")[1])
+
+    bland = " ".join(["The tool was developed quickly and it encountered problems."] * 12)
+    sample = Sample(slug="p", bucket="builds", split="test", guideline="g", research="r", ground_truth="t")
+    verdict = LikenessJudge(ask)(sample, f"## One\n\n{PROSE}\n\n## Two\n\n{bland}")
+    assert [(criterion.name, criterion.score) for criterion in verdict.criteria] == [("passages", 0.5)]

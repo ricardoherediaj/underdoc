@@ -3,6 +3,10 @@
 Labels (bucket, split, noise subset) live in `evals/dataset.json`. The published post is the ground
 truth and is read from `voice/corpus/`, the one canonical copy of the corpus. The brief and the
 research dossier each sample starts from are read from Brown's Underdoc dataset, where S1 wrote them.
+
+Those briefs are short on purpose and hold none of the author's facts. In real use Ricardo is interviewed first, so a post
+with a file in `evals/notes/` gets those notes appended to its brief. They were taken from the published post and
+reworded, so the writer gets the facts without the phrasing.
 """
 
 import json
@@ -15,6 +19,7 @@ from pydantic import BaseModel
 REPO_ROOT = Path(__file__).resolve().parents[1]
 LABELS_FILE = Path(__file__).with_name("dataset.json")
 CORPUS_DIR = REPO_ROOT / "voice" / "corpus"
+NOTES_DIR = Path(__file__).with_name("notes")
 BRIEFS_DIR = REPO_ROOT / "packages" / "brown" / "inputs" / "evals" / "underdoc_dataset" / "data"
 
 Bucket = Literal["builds", "explainers", "bridge", "field-notes"]
@@ -40,6 +45,8 @@ class Sample(SampleLabel):
     guideline: str
     research: str
     ground_truth: str
+    # True when the brief carries the author's own facts. Without them a fact check has nothing to check against.
+    has_notes: bool = False
 
 
 def load_labels(labels_file: Path = LABELS_FILE) -> list[SampleLabel]:
@@ -54,6 +61,7 @@ def load_dataset(
     labels_file: Path = LABELS_FILE,
     corpus_dir: Path = CORPUS_DIR,
     briefs_dir: Path = BRIEFS_DIR,
+    notes_dir: Path = NOTES_DIR,
 ) -> list[Sample]:
     """Return the samples matching the filters, in label-file order.
 
@@ -71,10 +79,15 @@ def load_dataset(
         if label.sealed and not include_sealed:
             continue
         brief_dir = briefs_dir / label.slug
+        guideline = (brief_dir / "article_guideline.md").read_text(encoding="utf-8")
+        notes = notes_dir / f"{label.slug}.md"
+        if notes.exists():
+            guideline = f"{guideline.rstrip()}\n\n## Author notes\n\n{notes.read_text(encoding='utf-8')}"
         samples.append(
             Sample(
                 **label.model_dump(),
-                guideline=(brief_dir / "article_guideline.md").read_text(encoding="utf-8"),
+                guideline=guideline,
+                has_notes=notes.exists(),
                 research=(brief_dir / "research.md").read_text(encoding="utf-8"),
                 ground_truth=_FRONTMATTER.sub("", (corpus_dir / f"{label.slug}.md").read_text(encoding="utf-8"), count=1),
             )

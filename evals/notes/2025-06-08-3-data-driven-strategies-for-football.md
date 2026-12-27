@@ -1,0 +1,38 @@
+- Football is being transformed right now
+- Data + AI reshaping tactical decision-making and player development
+- Not a future thing, already happening in football today
+- Clubs that use these tools well get an edge over rivals
+- Went to Football Analytics Workshop 2025
+- Venue: LaLiga headquarters, Madrid
+- Attendees: AI companies, analysts, coaches, researchers from top clubs
+- Clubs named: Celta de Vigo, Barcelona, Olympique Lyon Women's team
+- They presented how they use data to beat competitors
+- My photo of LaLiga HQ, Madrid, Spain
+- My takeaway: 3 key strategies for using data in football
+- Strategy 1: context matters most, turn data into football insight
+- Need trust from coaches/staff, esp. data skeptics
+- Show improvements to game model or player performance using football concepts and principles
+- Example: attacking zone maps alone not enough
+- Also show how players move across the pitch in transitions
+- Lets coaches see which spaces to take up and which to stay out of
+- Lesson: reason with data, communicate in football language
+- Slide photo: spot the problem -> build model -> explain to coach in football terms
+- Strategy 2: solid technical base, automate workflows and data pipelines
+- Analogy: data in clubs/sports orgs circulates like blood, carrying key info to decision-makers
+- Building + maintaining pipelines needs technical skill
+- Must keep skills current: programming, data analysis, presenting
+- Automate pipelines proactively, even if no one requests it
+- Result: coaching staff get relevant info on time
+- Frees me to analyse instead of repetitive data wrangling
+- Slide photo: tech stack clubs use to collect, process, visualise data
+- Strategy 3: AI augments people and bridges gaps, empowers human expertise
+- AI not a replacement for analysts, coaches, scouts
+- AI boosts their abilities, removes repetitive work
+- Aim: automate manual jobs -> more time for game analysis, pattern spotting, building winning strategies
+- AI connects technical and non-technical staff
+- Leads to more collaboration and better data-informed decisions
+- Tool: Kognia Sports Intelligence, data hub combining video + data reports
+- Kognia analyses and compares players automatically
+- Kognia slide photo
+- Conclusion: adopting all 3 strategies builds data literacy + open communication culture
+- Shared language that unlocks success = football

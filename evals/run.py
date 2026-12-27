@@ -19,12 +19,17 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from evals.dataset import Sample, load_dataset
+from evals.facts import SupportedFactsJudge
 from evals.generators import BrownGenerator, Generator, ground_truth_generator
-from evals.judges import BROWN_METRICS, DEFAULT_BROWN_CONFIG, DEFAULT_JUDGE_MODEL, Judge, JudgeVerdict, build_judges, writer_models
+from evals.judges import BROWN_METRICS, DEFAULT_BROWN_CONFIG, DEFAULT_JUDGE_MODEL, BrownMetricJudge, Judge, JudgeVerdict, writer_models
+from evals.likeness import DEFAULT_JUDGE as WRITING_JUDGE_MODEL
+from evals.likeness import LikenessJudge, claude_judge
 
 DEFAULT_OUT = Path("outputs/evals")
 RESULT_FILE = "result.json"
 MANIFEST_FILE = "manifest.json"
+WRITING_JUDGES = {"supported_facts": SupportedFactsJudge, "likeness": LikenessJudge}
+ALL_JUDGES = (*BROWN_METRICS, *WRITING_JUDGES)
 
 
 class SampleResult(BaseModel):
@@ -58,6 +63,14 @@ class Comparison(BaseModel):
     noise: float | None
     # True only when the delta beats the measured noise; None when no noise was measured.
     beats_noise: bool | None
+
+
+def build_judges(names: list[str], judge_model: str = DEFAULT_JUDGE_MODEL) -> list[Judge]:
+    """Brown's metrics use `judge_model`; the two writing judges always use the calibrated Claude judge."""
+    return [
+        WRITING_JUDGES[name](claude_judge(WRITING_JUDGE_MODEL)) if name in WRITING_JUDGES else BrownMetricJudge(name, judge_model)
+        for name in names
+    ]
 
 
 def run_eval(
@@ -191,12 +204,13 @@ def main(argv: list[str] | None = None) -> int:
     run_p.add_argument("--name", required=True, help="Run name; output goes to <out>/<name>/.")
     run_p.add_argument("--split", choices=["few_shot", "validation", "test"], default="test")
     run_p.add_argument("--noise-subset", action="store_true", help="Only the 5 noise-subset posts.")
+    run_p.add_argument("--posts", nargs="+", metavar="SLUG", help="Only these posts. Several processes can fill one run this way.")
     run_p.add_argument("--include-reserved", action="store_true", help="Also score the 2 posts Brown uses as style examples.")
     run_p.add_argument("--include-sealed", action="store_true", help="Also score the 10 sealed posts. Only for the final confirmation.")
     run_p.add_argument("--repeats", type=int, default=1)
     run_p.add_argument("--generator", choices=["brown", "ground-truth"], default="brown")
     run_p.add_argument("--brown-config", default=DEFAULT_BROWN_CONFIG, help="Brown CONFIG_FILE, relative to packages/brown.")
-    run_p.add_argument("--judges", nargs="+", choices=BROWN_METRICS, default=list(BROWN_METRICS))
+    run_p.add_argument("--judges", nargs="+", choices=ALL_JUDGES, default=list(ALL_JUDGES))
     run_p.add_argument("--judge-model", default=DEFAULT_JUDGE_MODEL)
     run_p.add_argument("--out", type=Path, default=DEFAULT_OUT)
 
@@ -216,6 +230,10 @@ def main(argv: list[str] | None = None) -> int:
     samples = load_dataset(
         split=args.split, noise_subset=args.noise_subset, include_reserved=args.include_reserved, include_sealed=args.include_sealed
     )
+    if args.posts:
+        if unknown := set(args.posts) - {sample.slug for sample in samples}:
+            parser.error(f"not in the selected samples: {sorted(unknown)}")
+        samples = [sample for sample in samples if sample.slug in args.posts]
     generator = BrownGenerator(args.brown_config) if args.generator == "brown" else ground_truth_generator
     run = run_eval(
         args.name,
@@ -225,7 +243,7 @@ def main(argv: list[str] | None = None) -> int:
         repeats=args.repeats,
         out_dir=args.out / args.name,
         generator_name=f"brown:{args.brown_config}" if args.generator == "brown" else args.generator,
-        judge_model=args.judge_model,
+        judge_model=f"{args.judge_model} + {WRITING_JUDGE_MODEL}",
     )
     print(f"{len(samples)} samples x {args.repeats} repeats -> {args.out / args.name / RESULT_FILE}")
     print(format_summary(summarize(run)))
