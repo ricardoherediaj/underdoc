@@ -7,8 +7,8 @@ import pytest
 from pydantic import ValidationError
 
 from evals.dataset import REPO_ROOT, Sample, load_dataset, load_labels
-from evals.judges import DEFAULT_JUDGE_MODEL, BrownMetricJudge, CriterionScore, JudgeVerdict, writer_models
-from evals.run import compare, main, run_eval, summarize
+from evals.judges import BROWN_METRICS, DEFAULT_JUDGE_MODEL, BrownMetricJudge, CriterionScore, JudgeVerdict, fingerprint, writer_models
+from evals.run import compare, format_comparison, main, run_eval, summarize
 
 
 def sample(slug="post", has_research=True):
@@ -18,14 +18,16 @@ def sample(slug="post", has_research=True):
 class FakeJudge:
     name = "voice"
 
-    def __init__(self, scores):
+    def __init__(self, scores, prompt="p", metric="voice"):
         self.scores = iter(scores)
+        self.fingerprint = fingerprint(prompt)
+        self.metric = metric
 
     def applies(self, _sample):
         return True
 
     def __call__(self, _sample, _draft):
-        return JudgeVerdict(metric="voice", criteria=[CriterionScore(name="likeness", score=next(self.scores))])
+        return JudgeVerdict(metric=self.metric, criteria=[CriterionScore(name="likeness", score=next(self.scores))])
 
 
 def test_dataset_has_26_labeled_posts_and_each_one_loads():
@@ -69,6 +71,52 @@ def test_a_gain_inside_the_noise_does_not_count():
     steady = run_eval("steady", [sample()], lambda s: "draft", [FakeJudge([0.9, 0.9])], repeats=2)
     assert compare(noisy, baseline)[0].beats_noise is False
     assert compare(steady, baseline)[0].beats_noise is True
+
+
+def test_a_gain_must_be_twice_the_noise_of_the_difference():
+    """One run against one: sd 0.1, so the difference has sd 0.14 and needs 0.28. Chance alone passes 0.1 about 24% of the time."""
+    noise = run_eval("noise", [sample()], lambda s: "draft", [FakeJudge([0.4, 0.5, 0.6])], repeats=3)
+    baseline = run_eval("base", [sample()], lambda s: "draft", [FakeJudge([0.5])])
+    lucky = run_eval("lucky", [sample()], lambda s: "draft", [FakeJudge([0.7])])
+    real = run_eval("real", [sample()], lambda s: "draft", [FakeJudge([0.8])])
+    assert compare(lucky, baseline, noise)[0].beats_noise is False
+    assert compare(real, baseline, noise)[0].beats_noise is True
+
+
+def test_more_repeats_let_a_smaller_gain_count():
+    noise = run_eval("noise", [sample()], lambda s: "draft", [FakeJudge([0.4, 0.5, 0.6])], repeats=3)
+    baseline = run_eval("base", [sample()], lambda s: "draft", [FakeJudge([0.5] * 5)], repeats=5)
+    new = run_eval("new", [sample()], lambda s: "draft", [FakeJudge([0.7] * 5)], repeats=5)
+    assert compare(new, baseline, noise)[0].beats_noise is True
+
+
+def test_a_judge_that_failed_its_calibration_never_gives_a_yes():
+    def run(name, score):
+        return run_eval(name, [sample()], lambda s: "draft", [FakeJudge([score] * 2, metric="likeness")], repeats=2)
+
+    table = format_comparison(compare(run("new", 0.9), run("base", 0.1)))
+    assert "reported only" in table
+    assert "yes" not in table
+
+
+def test_a_changed_judge_prompt_scores_the_cached_draft_again(tmp_path):
+    drafts = iter(["draft"])
+    run_eval("r", [sample()], lambda s: next(drafts), [FakeJudge([0.65], prompt="old")], out_dir=tmp_path)
+    changed = run_eval("r", [sample()], lambda s: next(drafts), [FakeJudge([0.1], prompt="new")], out_dir=tmp_path)
+    assert summarize(changed)["voice.likeness"].mean == 0.1
+
+
+def test_runs_scored_with_different_prompts_are_not_compared():
+    old = run_eval("old", [sample()], lambda s: "draft", [FakeJudge([0.2], prompt="old")])
+    new = run_eval("new", [sample()], lambda s: "draft", [FakeJudge([0.9], prompt="new")])
+    with pytest.raises(ValueError, match="voice"):
+        compare(new, old)
+
+
+@pytest.mark.parametrize("metric", BROWN_METRICS)
+def test_each_brown_judge_has_its_own_fingerprint(metric):
+    others = {BrownMetricJudge(name).fingerprint for name in BROWN_METRICS if name != metric}
+    assert BrownMetricJudge(metric).fingerprint not in others
 
 
 def test_a_rerun_reuses_cached_drafts_and_verdicts(tmp_path):

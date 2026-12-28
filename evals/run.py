@@ -11,6 +11,7 @@ instead of starting over. Delete the folder to rerun from scratch.
 
 import argparse
 import json
+import math
 import statistics
 import sys
 from collections import defaultdict
@@ -30,6 +31,11 @@ RESULT_FILE = "result.json"
 MANIFEST_FILE = "manifest.json"
 WRITING_JUDGES = {"supported_facts": SupportedFactsJudge, "likeness": LikenessJudge}
 ALL_JUDGES = (*BROWN_METRICS, *WRITING_JUDGES)
+# Shown in a comparison, but never as a win: two failed their calibration (build-log 0004) and closeness to the published post is not quality.
+REPORTED_ONLY = {"voice_adherence", "likeness", "follows_gt"}
+# A gain has to pass this many standard deviations of the difference. Chance alone does that about 2% of the time.
+# The old bar, one deviation of a single run, let chance through about 24% of the time when one run met one run.
+NOISE_FACTOR = 2
 
 
 class SampleResult(BaseModel):
@@ -45,6 +51,8 @@ class RunResult(BaseModel):
     generator: str
     judge_model: str
     repeats: int
+    # Judge name to fingerprint. Empty in runs saved before 28 December 2026.
+    judges: dict[str, str] = {}
     results: list[SampleResult]
 
 
@@ -61,7 +69,9 @@ class Comparison(BaseModel):
     new: float
     delta: float
     noise: float | None
-    # True only when the delta beats the measured noise; None when no noise was measured.
+    # The delta a gain has to pass, from the noise and the repeats of both runs.
+    needed: float | None
+    # True only when the delta passes it; None when no noise was measured.
     beats_noise: bool | None
 
 
@@ -96,12 +106,19 @@ def run_eval(
                     skipped.append(judge.name)
                     continue
                 raw = _cached(
-                    out_dir and out_dir / f"r{repeat}" / sample.slug / f"{judge.name}.json",
+                    out_dir and out_dir / f"r{repeat}" / sample.slug / f"{judge.name}.{judge.fingerprint}.json",
                     lambda j=judge, s=sample, d=draft: j(s, d).model_dump_json(indent=2),
                 )
                 verdicts.append(JudgeVerdict.model_validate_json(raw))
             results.append(SampleResult(slug=sample.slug, bucket=sample.bucket, repeat=repeat, verdicts=verdicts, skipped=skipped))
-    run = RunResult(name=name, generator=generator_name, judge_model=judge_model, repeats=repeats, results=results)
+    run = RunResult(
+        name=name,
+        generator=generator_name,
+        judge_model=judge_model,
+        repeats=repeats,
+        judges={judge.name: judge.fingerprint for judge in judges},
+        results=results,
+    )
     if out_dir:
         (out_dir / RESULT_FILE).write_text(run.model_dump_json(indent=2), encoding="utf-8")
     return run
@@ -148,7 +165,10 @@ def summarize(run: RunResult) -> dict[str, Stat]:
 
 
 def compare(new: RunResult, baseline: RunResult, noise: RunResult | None = None) -> list[Comparison]:
-    """A change improves a metric only if it beats the baseline by more than the measured noise.
+    """A change improves a metric only if it beats the baseline by more than chance would.
+
+    Both runs are noisy, so the bar is `NOISE_FACTOR` standard deviations of the difference between their means:
+    noise x sqrt(1/new repeats + 1/baseline repeats). More repeats let a smaller gain count.
 
     Noise comes from the dedicated noise run (5 posts x 5 runs) when given, else from the new run's own repeats.
     """
@@ -157,12 +177,16 @@ def compare(new: RunResult, baseline: RunResult, noise: RunResult | None = None)
         raise ValueError(f"the runs score different posts, so their means cannot be compared: {sorted(new_posts ^ base_posts)}")
     if new.judge_model != baseline.judge_model:
         raise ValueError(f"the runs use different judges: {new.judge_model} and {baseline.judge_model}")
+    if changed := [name for name in new.judges.keys() & baseline.judges.keys() if new.judges[name] != baseline.judges[name]]:
+        raise ValueError(f"the prompt of {sorted(changed)} changed between the runs: score the baseline again, its drafts are cached")
     new_stats, base_stats = summarize(new), summarize(baseline)
     noise_stats = summarize(noise) if noise else new_stats
+    spread = NOISE_FACTOR * math.sqrt(1 / new.repeats + 1 / baseline.repeats)
     comparisons = []
     for key in sorted(new_stats.keys() & base_stats.keys()):
         delta = new_stats[key].mean - base_stats[key].mean
         key_noise = noise_stats[key].noise if key in noise_stats else None
+        needed = None if key_noise is None else key_noise * spread
         comparisons.append(
             Comparison(
                 key=key,
@@ -170,7 +194,8 @@ def compare(new: RunResult, baseline: RunResult, noise: RunResult | None = None)
                 new=new_stats[key].mean,
                 delta=delta,
                 noise=key_noise,
-                beats_noise=None if key_noise is None else delta > key_noise,
+                needed=needed,
+                beats_noise=None if needed is None else delta > needed,
             )
         )
     return comparisons
@@ -188,11 +213,13 @@ def format_summary(stats: dict[str, Stat]) -> str:
 
 
 def format_comparison(rows: list[Comparison]) -> str:
-    lines = ["| Metric | Baseline | New | Delta | Noise | Beats noise |", "| --- | --- | --- | --- | --- | --- |"]
+    lines = ["| Metric | Baseline | New | Delta | Noise | Needed | Beats noise |", "| --- | --- | --- | --- | --- | --- | --- |"]
     for r in rows:
-        noise = "n/a" if r.noise is None else f"{r.noise:.3f}"
+        noise, needed = ("n/a" if value is None else f"{value:.3f}" for value in (r.noise, r.needed))
         verdict = "n/a" if r.beats_noise is None else ("yes" if r.beats_noise else "no")
-        lines.append(f"| {r.key} | {r.baseline:.3f} | {r.new:.3f} | {r.delta:+.3f} | {noise} | {verdict} |")
+        if r.key.split(".")[0] in REPORTED_ONLY:
+            verdict = "reported only"
+        lines.append(f"| {r.key} | {r.baseline:.3f} | {r.new:.3f} | {r.delta:+.3f} | {noise} | {needed} | {verdict} |")
     return "\n".join(lines)
 
 

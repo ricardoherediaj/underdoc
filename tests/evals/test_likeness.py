@@ -109,3 +109,9 @@ def test_likeness_of_a_draft_is_the_share_of_passages_the_judge_accepts():
     sample = Sample(slug="p", bucket="builds", split="test", guideline="g", research="r", ground_truth="t")
     verdict = LikenessJudge(ask)(sample, f"## One\n\n{PROSE}\n\n## Two\n\n{bland}")
     assert [(criterion.name, criterion.score) for criterion in verdict.criteria] == [("passages", 0.5)]
+
+
+def test_the_fingerprint_follows_the_prompt(monkeypatch):
+    before = LikenessJudge(None).fingerprint
+    monkeypatch.setattr("evals.likeness.SINGLE_PROMPT", "another question")
+    assert LikenessJudge(None).fingerprint != before
