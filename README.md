@@ -24,7 +24,7 @@
 <a href="https://ricardoheredia.substack.com"><b>The newsletter</b></a>
 </p>
 
-<img src="docs/assets/underdoc-system.png" alt="How an idea becomes a post, in seven steps: my idea, Nova researches, the server sends a proposal, I approve it, Brown writes, the server creates the Substack draft, I publish." width="720">
+<img src="docs/assets/underdoc-system.png" alt="How an idea becomes a post, in eight steps: my idea, the server interviews me and sends a proposal, I approve it, Nova researches if I ask, Brown writes, the server creates the Substack draft, I publish, and a script measures what stayed of Brown's draft." width="720">
 
 </div>
 
