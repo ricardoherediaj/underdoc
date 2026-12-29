@@ -51,7 +51,9 @@ def test_rows_name_the_matched_pattern():
     assert rows == [("README.md", "low", "**/*.md"), ("src/server.py", "high", "src/**")]
 
 
-@pytest.mark.parametrize("path", ["AGENTS.md", "CLAUDE.md", "docs/AGENTS.md"])
+@pytest.mark.parametrize(
+    "path", ["AGENTS.md", "CLAUDE.md", "docs/AGENTS.md", ".agents/skills/pr-review/SKILL.md", ".claude/skills/pr-review"]
+)
 def test_agent_rule_files_are_high(path):
     assert classify_path(path)[0] == "high"
     assert classify([path, "README.md"])[0] == "high"
