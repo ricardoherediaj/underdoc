@@ -12,4 +12,4 @@
 
 ## Review notes
 
-<!-- Where to start reading, risks, and what is not included. -->
+<!-- Where to start reading, risks, and what is not included. For risk:high, the reviewer posts it with `gh pr review --comment` (AGENTS.md rule 12). -->
