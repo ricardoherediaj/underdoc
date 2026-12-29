@@ -8,8 +8,8 @@ The repo is the system of record. Each concern has one owner; the other layers o
 | Session handoff | `progress.md` | Engram keeps a pointer to it, not a copy |
 | Project rules | `AGENTS.md` | The user's own agent settings (such as a user-level `CLAUDE.md`) say how an agent talks and works; they are never duplicated here |
 | Large features | SDD with openspec artifacts in the repo, linked to a feature id | Small features skip SDD and go straight to code |
-| Verification | `make verify` (`init.sh`) + `scripts/check_*.py` + pytest + voice evals | CI runs them on every PR; in Claude Code the Stop hook also runs them locally; a claim without a command and result does not count |
-| Checking | One independent review of the finished diff for every `risk:high` PR; evals for voice changes | The review is posted on the PR; the author does not grade their own risky work; there is no per-step reviewer |
+| Verification | `make verify` (`init.sh`) + `scripts/check_*.py` + pytest + voice evals | CI runs them on every PR, except the voice evals, which are run by hand; in Claude Code the Stop hook also runs `./init.sh --quick`; a claim without a command and result does not count |
+| Checking | One independent review of the finished diff for every `risk:high` PR; evals for voice changes | The review is posted on the PR and names its reviewer, commit and verdict; the author does not grade their own risky work; there is no per-step reviewer |
 | Code navigation | CodeGraph, one index per worktree | Never copy or symlink another checkout's `.codegraph/` |
 | Decisions | `docs/build-log/` ADRs | Engram holds the raw record and the why, with pointers to the ADR |
 | Memory | Engram | Why and pointers only; when it disagrees with the repo, the repo wins |
