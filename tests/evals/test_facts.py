@@ -83,3 +83,9 @@ def test_the_noise_posts_have_notes_that_do_not_copy_the_post():
         notes = (NOTES_DIR / f"{item.slug}.md").read_text(encoding="utf-8")
         assert notes in item.guideline
         assert not leakage.shared_ngram_length(notes, item.ground_truth), item.slug
+
+
+def test_the_fingerprint_follows_the_prompt(monkeypatch):
+    before = SupportedFactsJudge(None).fingerprint
+    monkeypatch.setattr("evals.facts.PROMPT", "another question")
+    assert SupportedFactsJudge(None).fingerprint != before

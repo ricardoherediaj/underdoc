@@ -8,6 +8,7 @@ criterion. Tests plug in a fake judge with the same shape.
 
 import asyncio
 import contextlib
+import hashlib
 import os
 from typing import Any, Protocol
 
@@ -17,6 +18,7 @@ from evals.dataset import REPO_ROOT, Sample
 
 BROWN_DIR = REPO_ROOT / "packages" / "brown"
 BROWN_METRICS = ("voice_adherence", "follows_gt", "user_intent")
+METRICS_DIR = BROWN_DIR / "src" / "brown" / "evals" / "metrics"
 DEFAULT_BROWN_CONFIG = "configs/underdoc-gemini.yaml"
 # Not the writer of the default config: a model favors its own text.
 DEFAULT_JUDGE_MODEL = "opencode_go:gpt-6-luna"
@@ -33,8 +35,14 @@ class JudgeVerdict(BaseModel):
     criteria: list[CriterionScore] = Field(min_length=1)
 
 
+def fingerprint(*parts: str) -> str:
+    """A short id for what a judge asks. When it changes, the judge's cached scores no longer count."""
+    return hashlib.sha256("\0".join(parts).encode()).hexdigest()[:12]
+
+
 class Judge(Protocol):
     name: str
+    fingerprint: str
 
     def applies(self, sample: Sample) -> bool: ...
 
@@ -68,6 +76,9 @@ class BrownMetricJudge:
             raise ValueError(f"Unknown Brown metric `{metric}`; expected one of {BROWN_METRICS}")
         self.name = metric
         self.judge_model = judge_model
+        # The prompt, its schema and its examples: read as files, so Brown is not imported for this.
+        files = sorted(path for path in (METRICS_DIR / metric).rglob("*") if path.suffix in (".py", ".md"))
+        self.fingerprint = fingerprint(*(path.read_text(encoding="utf-8") for path in files))
         self._metric: Any = None
 
     def applies(self, sample: Sample) -> bool:

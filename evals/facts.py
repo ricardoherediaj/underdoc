@@ -15,7 +15,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from evals.dataset import REPO_ROOT, Sample
-from evals.judges import CriterionScore, JudgeVerdict
+from evals.judges import CriterionScore, JudgeVerdict, fingerprint
 from evals.likeness import Judge as Ask
 
 AUTHOR_PROFILE = REPO_ROOT / "packages" / "brown" / "inputs" / "profiles" / "underdoc" / "character_profiles" / "ricardo_heredia.md"
@@ -85,6 +85,8 @@ class SupportedFactsJudge:
 
     def __init__(self, ask: Ask) -> None:
         self.ask = ask
+        schema = json.dumps(FactCheckOutput.model_json_schema())
+        self.fingerprint = fingerprint(SYSTEM, PROMPT, schema, AUTHOR_PROFILE.read_text(encoding="utf-8"))
 
     def applies(self, sample: Sample) -> bool:
         return sample.has_notes

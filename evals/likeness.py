@@ -40,7 +40,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from evals.dataset import REPO_ROOT, Sample, load_dataset
-from evals.judges import BrownMetricJudge, CriterionScore, JudgeVerdict
+from evals.judges import BrownMetricJudge, CriterionScore, JudgeVerdict, fingerprint
 
 DATASET_DIR = REPO_ROOT / "packages" / "brown" / "inputs" / "evals" / "underdoc_dataset"
 IMPOSTOR_DIR = REPO_ROOT / "packages" / "brown" / "inputs" / "evals" / "dataset" / "data"
@@ -348,13 +348,18 @@ def rewrite(writer: Writer, template: str, text: str, folder: Path, label: str) 
 
 
 class LikenessJudge:
-    """Offline eval score: the share of a draft's passages that the judge takes for Ricardo's writing."""
+    """Offline eval score: the share of a draft's passages that the judge takes for Ricardo's writing.
+
+    Reported, never used to decide: asked about one passage alone, the judge rejects only 9 of 21 bland copies
+    (docs/build-log/0004-voice-judge-calibration.md).
+    """
 
     name = "likeness"
 
     def __init__(self, ask: Judge) -> None:
         self.ask = ask
         self.references = references()
+        self.fingerprint = fingerprint(SYSTEM, SINGLE_PROMPT, json.dumps(SingleVerdict.model_json_schema()), *self.references)
 
     def applies(self, sample: Sample) -> bool:
         return True
