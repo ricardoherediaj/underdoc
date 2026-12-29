@@ -7,7 +7,7 @@ README inside packages/ or voice/ stays high. This file lives under scripts/
 and the workflow under .github/, both high: a PR cannot lower its own bar.
 
 Patterns use pathlib full_match syntax (`**` spans folders) and are matched
-against the lowercased path. AGENTS.md and CLAUDE.md are high: they steer every
+against the lowercased path. AGENTS.md, CLAUDE.md, .agents/ and .claude/ are high: they steer every
 agent, so an agent must not rewrite its own rules and merge that unreviewed.
 
 Usage: changed paths on stdin, one per line. Prints a Markdown summary and,
@@ -34,6 +34,8 @@ HIGH = (
     ".env.sample",
     "**/agents.md",
     "**/claude.md",
+    ".agents/**",
+    ".claude/**",
     "**/*deploy*",
     "**/*deploy*/**",
     "**/*substack*",
