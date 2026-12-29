@@ -21,11 +21,15 @@ Each rule says when it applies and why.
 9. Conventional commits, with no AI attribution or Co-Authored-By lines even if a tool adds them by default. This is Ricardo's standing rule for his repos.
 10. The repo is the system of record. Engram keeps the why and pointers; when they disagree, the repo wins.
 11. Use SDD (file-based openspec artifacts, linked to a feature id) when a feature is large or ambiguous enough that a written spec saves rework. Small features go straight to code.
-12. For a risky change (auth, deploy, secrets, Substack calls, data loss), get one independent review of the finished diff before opening the PR; the author misses their own blind spots. Voice changes count only if the evals beat the baseline by more than the measured noise.
-13. Each PR does one job and is small enough to review in one sitting; split it when it does two. Its description fills in every section of [.github/pull_request_template.md](.github/pull_request_template.md): why, what changed, how it was checked (commands and results) and review notes. `gh pr create --body` skips the template, so copy its headings. Reason: a reviewer should know the problem and where to start before reading the diff. `risk:low` PRs merge themselves when green; `risk:high` PRs are merged by the Underdoc Writer bot (or Ricardo) once all checks are green and the finished diff has had one review (see Merging by risk tier). Agents opening a PR fix failing checks, stop when it is green, and do not merge their own PR.
-14. Parallel agents use one git worktree each (outside `/tmp`), each with its own `.codegraph/` index, so they never share a working tree or an index.
+12. Every `risk:high` PR gets one independent review of the finished diff before it is merged (look hardest at auth, deploy, secrets, Substack calls and data loss); the author misses their own blind spots. The reviewer is a different agent or person from the author, and posts the result on the PR with `gh pr review --comment`: the commit reviewed, what was checked, and the findings or "none". Without that comment nobody can tell later that a review happened. Voice changes count only if the evals beat the baseline by more than the measured noise.
+13. Each PR does one job and is small enough to review in one sitting; split it when it does two. Its description fills in every section of [.github/pull_request_template.md](.github/pull_request_template.md): why, what changed, how it was checked (commands and results) and review notes. `gh pr create --body` skips the template, so copy its headings. Reason: a reviewer should know the problem and where to start before reading the diff. `risk:low` PRs merge themselves when green; `risk:high` PRs are merged by Ricardo once all checks are green and the review of the finished diff is posted on the PR (see Merging by risk tier). Agents fix failing checks, stop when the PR is green, and never merge.
+14. Parallel agents use one git worktree each (outside `/tmp`), each with its own `.codegraph/` index, so they never share a working tree or an index. Any tool may create it. In a new one, run the full `./init.sh` first; the tests need no `.env`, so link it only for work that calls real services.
 15. Delegating to subagents is optional: use it when reading or checking would flood the main context, not by default.
 16. Feature PRs do not edit `progress.md`; it is updated once per session in a docs PR. Parallel PRs that each edit it conflict with one another.
+
+## Any orchestrator
+
+The harness lives in this repo and works the same from any orchestrator, client or plain terminal. Rules here name roles (author, reviewer, Ricardo), not tools. An orchestrator only opens worktrees, starts agents and calls the repo's own commands (`./init.sh`, `gh`); a rule or check that exists only in its settings is lost when the tool changes.
 
 ## Blockers in unattended runs
 
@@ -40,7 +44,7 @@ When you cannot continue without a person (a login, a decision, a manual run), s
 
 ## Merging by risk tier
 
-After the 6 CI checks pass, the `Risk tier` job labels each same-repo PR from the paths it changes ([scripts/risk_tier.py](scripts/risk_tier.py)). `risk:low` (docs, Markdown except `AGENTS.md` and `CLAUDE.md`, images, `feature_list.json`) merges itself (squash); `risk:high` (code, packages, voice, scripts, tests, CI, deploy, Substack, agent rules, anything unlisted) is merged by the Underdoc Writer bot (or Ricardo) once all checks are green and the finished diff has had one review. Agents stop at green and never merge their own PR. Reason: agents open PRs faster than Ricardo reviews them, and a docs change does not need the review a code or deploy change does.
+After the 6 CI checks pass, the `Risk tier` job labels each same-repo PR from the paths it changes ([scripts/risk_tier.py](scripts/risk_tier.py)). `risk:low` (docs, Markdown except `AGENTS.md` and `CLAUDE.md`, images, `feature_list.json`) merges itself (squash); `risk:high` (code, packages, voice, scripts, tests, CI, deploy, Substack, agent rules, anything unlisted) is merged by Ricardo once all checks are green and the review is posted on the PR. Agents stop at green and never merge. Reason: agents open PRs faster than Ricardo reviews them, and a docs change does not need the review a code or deploy change does.
 
 ## Where things are
 
@@ -55,7 +59,7 @@ After the 6 CI checks pass, the `Risk tier` job labels each same-repo PR from th
 - `packages/nova` (research agent) and `packages/brown` (writing workflow): course code imported with git subtree; each has its own tests, run by `init.sh`
 - `voice/`: the canonical voice (skill rules, `checks/check.py` gates, brief template in `pipeline/`, corpus). `UNDERDOC_HARNESS_PATH` points here; `init.sh` sets it when unset. The `underdoc-writer` skill reads `voice/skill/`
 - `drafts/<slug>/`: local post drafts, gitignored (the repo is public). `evals/` is planned (s3-007)
-- Claude Code Stop hook (`.claude/settings.json` + `scripts/stop_hook.sh`): with uncommitted changes, an agent cannot end its turn while `./init.sh --quick` fails
+- Claude Code Stop hook (`.claude/settings.json` + `scripts/stop_hook.sh`): with uncommitted changes, an agent cannot end its turn while `./init.sh --quick` fails. Other clients have no such hook: run the command yourself before you stop. CI runs the same checks on every PR, whatever tool wrote it
 
 ## Definition of done
 

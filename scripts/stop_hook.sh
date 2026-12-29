@@ -20,4 +20,4 @@ if output="$(./init.sh --quick 2>&1)"; then
 fi
 
 jq -n --arg out "$(tail -n 40 <<<"$output")" \
-  '{decision: "block", reason: ("./init.sh --quick failed. Fix the baseline before stopping (AGENTS.md rule 15).\n\n" + $out)}'
+  '{decision: "block", reason: ("./init.sh --quick failed. Fix the baseline before stopping (AGENTS.md, End of session).\n\n" + $out)}'
