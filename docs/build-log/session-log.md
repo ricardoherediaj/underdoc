@@ -85,3 +85,60 @@ Product work outside the certification path (weekdays, never blocking): s0-005, 
 - s3-002 passing (PR #3, 33e12ff, 2026-11-02): the voice rules, corpus and brief template are exposed as 42 MCP resources (SKILL.md, 13 references, 26 corpus posts, the brief template and the voice://corpus index). `uv run pytest -q tests/resources`: 5 passed, every resource matches its voice/ file byte for byte. Real stdio connection: 42 resources listed. `./init.sh --quick`: Baseline OK (root 34 passed, Nova 17 passed, Brown 321 passed).
 - s3-003 decision (PR #4, 179e9ca, 2026-11-02, docs only in feature_list.json): approval is enforced by the server through MCP elicitation (spec 2025-06-18, `ctx.elicit` in FastMCP); accept writes, decline with feedback returns to the angle step, a client without elicitation fails closed. Nothing implemented; s3-003 stays `not_started`.
 - Next best step: implement s3-003.
+
+## Session records, 2026-12-12 to 2026-12-20
+
+Moved from `progress.md` on 2026-12-29, unchanged.
+
+### 2026-12-20 s3-006 Opik traces (Hermes Desktop)
+
+- Goal: one Opik project for Nova, Brown and the Underdoc server, with generation time readable.
+- Completed: Brown's OpikTracer and opik.configure get OPIK_PROJECT_NAME; Nova's configure_opik passes it and the tracked-model tracer is tagged `nova`; new `src/utils/observability.py` adds spans around the prompt and the two tools (configured only in `python -m src.server`); `.env.sample` documents `OPIK_PROJECT_NAME=underdoc`; README observability row done; PR #38 merged (risk:high, CI green).
+- Verification run: `uv run pytest -q` 177 passed; `./init.sh --quick` Baseline OK (root 177, Nova 24, Brown 340+3 skipped, voice gates OK, certification 7/4); Opik API: project `underdoc` traces from one run — Underdoc prompt 7.66 ms and approvals 1.243/0.46 ms, Nova ChatGoogleGenerativeAI 13435.847 ms (tag nova), Brown LangGraph 228113.978 ms with 27 spans and 9 LLM spans (tag generate).
+- Known risks: the three packages do not share a thread id (Brown uuids per run, Nova uses the guideline id); the link is the project and the s3-006-run tag. Tracing is off in Cloud Run (no Opik env on the service).
+- Next best action: connect Claude once, add its client ID to `DESCOPE_ALLOWED_CLIENTS`, redeploy, then Ricardo's s3-003 run.
+
+### 2026-12-20 s4-002 closed (Hermes Desktop)
+
+- Goal: close s4-002 and the certification README gap.
+- Completed: merged #31, #32, #33; the first deploy of #33 failed closed at the candidate check (the ID token audience was the tag URL; Cloud Run validates the service URL), fixed in #36, merged; deploy run 50641281145 green; live 401/200/metadata checks; `feature_list.json` s4-002 -> passing with evidence; README: inline Cursor JSON config block, stale "planned" states corrected, Descope and Cloud Run rows in the custom table.
+- Verification run: `uv run pytest -q tests/test_auth.py` 31 passed; `uv run python scripts/check_feature_list.py` OK (25 features); `uv run python scripts/check_certification.py --strict` 6/4 custom features.
+- Known risks: service public at the IAM layer with Descope as the only gate; `DESCOPE_ALLOWED_CLIENTS` empty; never roll back to a pre-#33 revision.
+- Next best action: connect Claude, add its client ID, redeploy; then Ricardo's s3-003 interactive run.
+
+### 2026-12-13 PRs and Descope (Hermes Desktop)
+
+- Goal: branch the uncommitted work into PRs, then finish s4-002 (token tests, Cloud Run, Claude access).
+- Completed: PRs #31 (Gemini config), #32 (Nova Opik test isolation), #33 (Descope), #34 (docs, merged). On #33: HTTP tests for 401/200, subject and client allowlists, refusal of refresh tokens, fail-closed startup, a no-traffic candidate deploy with `scripts/check_descope_gate.sh`, and an updated runbook. Descope configured through the Descope MCP (installed in Hermes): owner user, MCP Server resource with DCR and the sign-in-only flow.
+- Reviews: two independent reviews of #33 requested changes (no authorization, a public window on deploy, OAuth phishing through open DCR, IAM propagation, rollback scope); all addressed in commits on the branch, with a summary comment on the PR.
+- Verification run: root suite 173 passed; `tests/test_auth.py` 31 passed; ruff clean; gate script against a local server passes, and exits 1 for a wrong resource, a wrong authorization server, or the server down; live local check with real Descope keys: access-key token 200, non-listed subject 401.
+- Known risks: Claude's token claims (client ID field) are only tested with synthetic tokens until the first real connection; the first deploy flips the service to public (checked, fails closed); never roll back to pre-#33 revisions.
+- Next best action: Ricardo merges #31, #32, #33; then verify the deploy and record s4-002 evidence.
+
+### 2026-12-12 merge day
+
+- Goal: merge the open PR queue and record where the project stands.
+- Completed: merged #20, #22, #23, #24, #25, #26, #27 and #28 (squash); ran the writer bake-off; deferred #21.
+- Verification run: CI on each PR; the Cloud Run deploy workflow's first run succeeded; `./init.sh --quick` on this branch.
+- Evidence recorded: results are in each PR description. No feature changed to `passing`.
+- Known risks: Brown's Mermaid media node fails on some posts; no writer fallback yet when Luna returns `content_filter`.
+- Next best action: Ricardo runs the s3-003 decline-then-accept approval in Claude Code, then submits the certification.
+
+### 2026-12-12/13 session (Hermes Desktop)
+
+- Goal: sync with origin, test the Substack tool live, replace OpenCode Go, push custom features, start evals.
+- Completed: `git pull` (14 commits); Nova Opik test isolation fix; s3-004 passing (real draft 229059342); Brown on Vertex AI Gemini 3.7 Flash (`configs/underdoc-gemini.yaml`); s4-003 passing (deploy runs green, authenticated MCP initialize answered); Descope provider wired (s4-002 in progress); Opik keys set, Brown traces seen (s3-006 not passing); eval smoke run on the validation split.
+- Corrected: s4-002 and s3-006 were marked `passing` mid-session without meeting their verification; set back to `in_progress` and `not_started`.
+- Verification run: `./init.sh --quick` green (root 145, Nova 24, voice 33, Brown 340 + 3 skipped); `check_certification.py --strict` exit 0.
+- Known risks: uncommitted changes on `main`; eval judge not yet trustworthy (see caveats above); secrets to rotate.
+- Next best action: branch the changes into PRs, then fix the judge and run the full eval baseline.
+
+### 2026-12-12 harness refresh
+
+- Goal: bring the harness docs in line with `main` and GitHub, and prune AGENTS.md toward goals, reasons and judgment rules.
+- Completed: rewrote this file's current state and moved the history to `docs/build-log/session-log.md`; updated s3-003, s3-004, s4-003 and s0-007 in `feature_list.json`; pruned AGENTS.md and aligned `docs/harness.md`.
+- Verification run: `./init.sh --quick`, `uv run python scripts/check_feature_list.py`, `uv run python scripts/check_certification.py --strict`.
+- Evidence recorded: results are in the PR description (branch `chore/harness-refresh`). No feature changed to `passing`.
+- Commits: one docs commit on `chore/harness-refresh`.
+- Known risks: none in code; this branch touches docs and `feature_list.json` only.
+- Next best action: Ricardo merges the open PRs, then runs the s3-003 interactive approval.
