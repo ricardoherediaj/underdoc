@@ -1,6 +1,6 @@
 # 0003 - Write and edit with GPT-6 Luna in Brown
 
-Status: accepted 2026-12-06
+Status: superseded by 0007-brown-gemini-writer.md
 
 ## Context
 

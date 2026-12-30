@@ -6,7 +6,7 @@ The root Underdoc MCP server (`src/`, the HTTP-capable image from PR #13) deploy
 
 - The image built from the root `Dockerfile`: FastMCP serving MCP over HTTP at `/mcp`, with the 42 `voice://` resources copied into `/app/voice`.
 - The image sets `UNDERDOC_TRANSPORT=http`, `UNDERDOC_HOST=0.0.0.0` and `UNDERDOC_HARNESS_PATH=/app/voice`. Cloud Run passes `PORT=8080`, and `src/server.py` reads `PORT`.
-- No Substack credentials and no other secrets are set on the service. Creating a draft through the cloud needs the secrets story of `s0-007` first.
+- No Substack credentials and no other secrets are set on the service. `s0-007` is passing and the `substack-session-cookie` secret exists in Secret Manager, but it is not yet mounted on `underdoc-mcp-server`, so the service cannot create drafts.
 
 ## Where
 

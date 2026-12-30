@@ -1,6 +1,6 @@
 # 0005 - Keep the harness independent of the orchestrator
 
-Status: proposed 2026-12-29 (accepted when Ricardo merges it)
+Status: accepted 2026-12-29 (merged in PR #56)
 
 ## Context
 

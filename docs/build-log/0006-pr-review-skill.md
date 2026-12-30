@@ -1,6 +1,6 @@
 # 0006 - One review procedure for every reviewer
 
-Status: proposed 2026-12-29 (accepted when Ricardo merges it)
+Status: accepted 2026-12-29 (merged in PR #57)
 
 ## Context
 
