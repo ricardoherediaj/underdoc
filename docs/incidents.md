@@ -66,7 +66,7 @@ Root tests live in `tests/regressions/`, Brown tests in `packages/brown/tests/br
 - Date: 2026-10-24 (deepseek-v4.1-flash); recurred 2026-12-05 (deepseek-v4-pro via OpenCode Go).
 - What broke: the writer got `finish_reason: content_filter` and empty text. Before the fix, the empty answer would be rendered as an empty article.
 - Root cause: `ArticleWriter.ainvoke` did not check for empty model output.
-- Fix: d494073 (Brown, before the subtree import) raises `EmptyModelOutputException` with the finish reason. On 2026-12-05 this handling worked: the run stopped and named `content_filter`. The model switch for that recurrence is open PR #22 and is not tested here.
+- Fix: d494073 (Brown, before the subtree import) raises `EmptyModelOutputException` with the finish reason. On 2026-12-05 this handling worked: the run stopped and named `content_filter`. The model switch for that recurrence, PR #22, was merged on 2026-12-12 and later superseded by the switch to Gemini ([0007](build-log/0007-brown-gemini-writer.md)). Neither switch is tested here.
 - Bad commit: `6c876ae0a19cfb4a1995eade6d0490e8307e3b84`. Fixed commit: `d4940737b5b310dbe553ae9431a9c2968c389df7`.
 - Test: `packages/brown/tests/brown/regressions/test_incident_6_content_filter_empty_output.py`
 - Bad (d494073 reverse-applied on e6f86ad): `1 failed` (`DID NOT RAISE`). Fixed (e6f86ad): `1 passed`.

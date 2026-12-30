@@ -1,6 +1,6 @@
 # Session log (archive)
 
-Session records and plans moved out of `progress.md` on 2026-12-12 so the handoff file stays short. Nothing here was edited except the headings, so some lines are out of date: PRs no longer auto-merge (Ricardo merges every PR), and the 2026-12-06 trial deadline passed after billing was upgraded.
+Session records and plans moved out of `progress.md` on 2026-12-12 so the handoff file stays short. Nothing here was edited except the headings, so some lines are out of date: auto-merge now depends on the risk tier (`risk:low` PRs squash-merge themselves when green; Ricardo merges `risk:high` PRs after an independent review), and the 2026-12-06 trial deadline passed after billing was upgraded.
 
 ## Verified state as of 2026-12-05
 

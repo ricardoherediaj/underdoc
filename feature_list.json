@@ -1,6 +1,6 @@
 {
   "project": "underdoc",
-  "last_updated": "2026-12-20",
+  "last_updated": "2026-12-30",
   "rules": {
     "single_active_feature": true,
     "passing_requires_evidence": true,
@@ -80,7 +80,7 @@
       "depends_on": [
         "s0-001"
       ],
-      "notes": "Record Brown's known-failing tests as a baseline file so new failures are visible. Open decision: writer model (GLM-5.3 vs DeepSeek V4 Pro), being measured 2026-10-24."
+      "notes": "Record Brown's known-failing tests as a baseline file so new failures are visible. Writer model decided: google_genai:gemini-3.7-flash (packages/brown/configs/underdoc-gemini.yaml, docs/build-log/0007-brown-gemini-writer.md)."
     },
     {
       "id": "s0-004",
@@ -196,7 +196,7 @@
         "s0-004",
         "s0-005"
       ],
-      "notes": "Cadence rule: a post never waits for a slice. Open decision: writer model (GLM-5.3 vs DeepSeek V4 Pro), being measured 2026-10-24."
+      "notes": "Cadence rule: a post never waits for a slice. Writer model decided: google_genai:gemini-3.7-flash (packages/brown/configs/underdoc-gemini.yaml, docs/build-log/0007-brown-gemini-writer.md)."
     },
     {
       "id": "s2-001",
@@ -362,7 +362,7 @@
         "s3-001",
         "s0-007"
       ],
-      "notes": "Integration decided 2026-12-05 (ADR 0002): POST /api/v1/image then POST /api/v1/drafts in Python; publishing is impossible because the interface has no publish method and the HTTP client allows only those two endpoints. The draft tool is merged on main (PR #9). PR #23 adds the fallback: when there is no session or any Substack call fails (missing or rejected cookie, HTTP error, unexpected answer, network error), create_substack_draft writes substack-export.html next to the article and returns status 'exported' with the reason (cookie redacted), the export path and the images to upload by hand; content errors still fail before any call. Session source order: Chrome cookie (browser_cookie3, SUBSTACK_CHROME_COOKIE=false skips it), then SUBSTACK_SESSION_TOKEN (Secret Manager on Cloud Run), then the export. Cookie handling: docs/runbooks/substack-cookie.md. Live test 2026-12-12: draft created successfully from local Chrome session (id=229059342). s0-007 (cookie auth from Cloud Run) still needed for the cloud path."
+      "notes": "Integration decided 2026-12-05 (ADR 0002): POST /api/v1/image then POST /api/v1/drafts in Python; publishing is impossible because the interface has no publish method and the HTTP client allows only those two endpoints. The draft tool is merged on main (PR #9). PR #23 adds the fallback: when there is no session or any Substack call fails (missing or rejected cookie, HTTP error, unexpected answer, network error), create_substack_draft writes substack-export.html next to the article and returns status 'exported' with the reason (cookie redacted), the export path and the images to upload by hand; content errors still fail before any call. Session source order: Chrome cookie (browser_cookie3, SUBSTACK_CHROME_COOKIE=false skips it), then SUBSTACK_SESSION_TOKEN (Secret Manager on Cloud Run), then the export. Cookie handling: docs/runbooks/substack-cookie.md. Live test 2026-12-12: draft created successfully from local Chrome session (id=229059342). s0-007 (cookie auth from Cloud Run) is now passing; the session is not yet mounted on the Cloud Run service."
     },
     {
       "id": "s3-005",
@@ -434,7 +434,7 @@
         "s0-003",
         "s0-004"
       ],
-      "notes": "Voice changes count only if they beat the baseline by more than the noise. FollowsGT is reported but does not decide (metric admission rule). S1.1 voice hardening still lives in the course repo agentic-ai-engineering-course/odd/tasks/s1-1-hardening.md. Status 2026-12-26: dataset, judges and runner are in evals/ with unit tests; voice_adherence failed its calibration (docs/build-log/0004-voice-judge-calibration.md). Pending: baseline and noise run."
+      "notes": "Voice changes count only if they beat the baseline by more than the noise. FollowsGT is reported but does not decide (metric admission rule). S1.1 voice hardening still lives in the course repo agentic-ai-engineering-course/odd/tasks/s1-1-hardening.md. Status 2026-12-26: dataset, judges and runner are in evals/ with unit tests; voice_adherence failed its calibration (docs/build-log/0004-voice-judge-calibration.md). Pending: baseline and noise run. Update 2026-12-30: PRs #51, #53 and #58 are merged, and the 9 failure categories from reading the drafts are closed."
     },
     {
       "id": "s3-008",
@@ -510,7 +510,7 @@
         "s3-001",
         "s4-001"
       ],
-      "notes": "2026-12-20: passing. PR #33 merged, then #36 fixed the candidate ID token audience (SERVER_URL, not the tag URL); deploy run 50641281145 is green. The service is public at the IAM layer and Descope is its only gate; never roll back to a pre-#33 revision. DESCOPE_ALLOWED_CLIENTS is still empty: MCP clients such as Claude are rejected until their client ID is added to the repo variable and the deploy is re-run (docs/runbooks/cloud-run.md)."
+      "notes": "2026-12-20: passing. PR #33 merged, then #36 fixed the candidate ID token audience (SERVER_URL, not the tag URL); deploy run 50641281145 is green. The service is public at the IAM layer and Descope is its only gate; never roll back to a pre-#33 revision. Update 2026-12-30: deployed with DESCOPE_ALLOWED_CLIENTS configured; allUsers has IAM invoke access and Descope is the auth gate (docs/runbooks/cloud-run.md)."
     },
     {
       "id": "s4-003",
@@ -536,7 +536,7 @@
         "s4-001",
         "s4-002"
       ],
-      "notes": "Deployed to Cloud Run in europe-west1, project nova-brown. HTTP transport (PR #13), deploy workflow (PR #24). Billing upgraded, 5 EUR budget. Service is private (--no-allow-unauthenticated); requires identity token or Descope (s4-002) when implemented."
+      "notes": "Deployed to Cloud Run in europe-west1, project nova-brown. HTTP transport (PR #13), deploy workflow (PR #24). Billing upgraded, 5 EUR budget. Update 2026-12-30: s4-002 is deployed with DESCOPE_ALLOWED_CLIENTS configured; the service now grants allUsers at the IAM layer and Descope is its auth gate."
     },
     {
       "id": "s5-001",
