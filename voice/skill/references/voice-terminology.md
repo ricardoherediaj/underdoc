@@ -75,7 +75,7 @@ Word choice, descriptive language, emphasis, naming. All rules are `[advisory]` 
 **The reader is "you"; the sign-off is "Till next time, Ricardo."** you/your median 15.2 per 1k (all 26 posts), "you can/you'll" in 23. "Till next time," closes 11 posts. Never "readers", "folks" or "guys".
 - Supports: `embrace-your-weirdness`, `uv-the-tool`, `farewell-fbref`, `wordalisation-and-context`, `a-greek-god-and-two-cetaceans`.
 
-**Tool and model names keep their own capitalization.** Never lowercased: LLM(s), RAG, MCP, Claude, Cursor, Python, GitHub, xG, xT, StatsBomb, Transfermarkt, Gradio, Streamlit. `uv` is always lowercase (3 posts, 28 hits). Expand acronyms on first use: "Expected Goals (xG)", "Model Context Protocol (MCP)".
+**Tool and model names keep their own capitalization.** Never lowercased: LLM(s), RAG, MCP, Claude, Cursor, Python, GitHub, xG, xT, StatsBomb, Transfermarkt, Gradio, Streamlit. `uv` is always lowercase (3 posts, 28 hits). Expand only niche or domain-specific acronyms on first use: "Expected Goals (xG)". Do not expand common tech acronyms the reader already knows (AI, LLM, IDE, API, SQL, MCP, RAG).
 - Supports: `understanding-model-context-protocol`, `building-your-own-football-analytics`, `uv-the-tool`, `building-a-rag-system`.
 
 **FBref, spelled the site's way.** The corpus mixes `FBRef` (11), `FBref`, `FBREF` and `Fbref` (1 each, 4 posts); Ricardo chose the official "FBref" from now on.

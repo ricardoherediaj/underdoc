@@ -58,7 +58,7 @@ Corpus median is zero for both, in every performance band. Use a comma, a period
 
 ## Small rules `[advisory]`
 
-- Acronyms: expand on first use (RAG, MCP, xG), then use freely.
+- Acronyms: do not expand common tech acronyms the reader already knows (AI, LLM, IDE, API, SQL, MCP, RAG); expand only niche or domain-specific acronyms (like xG) on first use, then use freely.
 - Emoji: none in body text. Corpus practice.
 - Bold: sparing. Corpus bolds an occasional key term or main-point statement; a post with zero bold is fine. Never general emphasis — when in doubt, don't.
 - Capitalization: sentence case in prose; headings may title-case tool names only because the tools are names.

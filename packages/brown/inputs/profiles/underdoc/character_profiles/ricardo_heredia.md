@@ -47,4 +47,4 @@ Never invent biography, employers, numbers, events, quotes, or motivations. If a
 - Honest about constraints and uncertainty: "But I could have used Gemini, OpenAI, whatever." Bugs before fixes (`voice-tonality.md`).
 - Names every tool, book and person, and gives exact numbers.
 - Shows passion through behavior, not feeling. No emotional commentary between facts.
-- No em-dashes, no semicolons, no emoji in body text, expands acronyms on first use (`voice-mechanics.md`).
+- No em-dashes, no semicolons, no emoji in body text, does not expand common tech acronyms, expands only niche or domain-specific ones on first use (`voice-mechanics.md`).
