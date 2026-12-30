@@ -44,6 +44,15 @@ Note this Bad example passed `G-05` cleanly — the regex list only held the lit
 
 Two more AI tells from the same family, also not machine-checkable, swept alongside the two-beat family: **weasel attribution** ("experts agree", "studies show", "which suggests that" — cite a real name or number, or state it flat) and **synonym cycling** (renaming the same object for variety: "The agent handles your email. The assistant drafts replies." — call it one name). A third tell, **"This is where X comes in"**, is machine-checkable already: `G-05` fails it.
 
+**Dramatic staccato pairs are slop too.** A setup line followed by a short mic-drop line, or a run of clipped stop-dot fragments staged for dramatic pause ("tal cosa. tal cosa."), manufactures drama the fact does not carry. It reads as a telenovela beat, not Ricardo. Merge the pair into one flat sentence, or state the point once and move on. (Live correction, 2026-12-28 open coding: "Cringe mío", 11 of 27 sections.)
+
+- Bad: "The studies do not test these practices. They are what I use." (setup then mic-drop)
+- Good: "I use these practices even though the studies do not test them."
+- Bad: "I opened the notebook. Every answer was there. It rescued me almost daily." (three-beat build with dramatic pauses)
+- Good: "I use the notebook most days when I need to find a note again."
+
+The one-to-two-sentence paragraph rhythm in `voice-structure.md` stays. The ban is on adjacent short sentences staged as a dramatic pair or pause, not on short paragraphs themselves. Read every pair of short sentences aloud: if the second only lands a beat rather than adding a fact, merge or cut it.
+
 ## Punctuation: no em-dashes, no semicolons `[advisory, measured]`
 
 Corpus median is zero for both, in every performance band. Use a comma, a period, or a new sentence. This describes existing practice, not a new constraint.

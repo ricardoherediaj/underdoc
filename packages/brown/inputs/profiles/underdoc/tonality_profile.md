@@ -56,6 +56,23 @@ External skepticism lands as a short eyebrow-raise, no immediate rebuttal: "At e
 
 End Bridge posts on the idea or the reader, never on "I": "Your weirdness is your moat." (`embrace-your-weirdness`) Field notes may end on either the reader's next action or a flat personal note; Builds usually end on the artifact and what's next.
 
+## Ordinary moments stay plain: no melodrama
+
+Do not turn routine engineering, writing or note-taking moments into a dramatic arc. No telenovela framing, no personified tools, no life-or-death stakes, no "rescued me" exaggeration, no cliffhanger build-up. State what happened, what broke and what changed in plain verbs; if nothing dramatic happened, do not stage it as drama. This applies to the hook, story beats and the `## Experience notes` in the brief. (Live correction, 2026-12-28 open coding: "Cringe mío", 11 of 27 sections, 6 of 6 failed drafts.)
+
+- Bad: "My notebook rescued me almost daily. Every note I took was a small victory against chaos." (over-dramatised routine note-taking)
+- Good: "I keep notes in one notebook so I can find them later."
+- Bad: "The bug had been waiting for me all week. Then I opened the file and everything changed." (telenovela arc around a routine debugging moment)
+- Good: "I opened the file and found the bug in the date parsing."
+
+## Endings: no engagement bait, no preaching
+
+Never end on a generic newsletter or LinkedIn prompt ("What worked best for you? Let me know in the comments.", "Have you tried this? Drop a comment below.") and never close with a preachy command ("Enough procrastinating.", "Stop reading tutorials and start building."). End on the concrete artifact, idea or next step already earned by the post, then the canonical sign-off in `voice-structure.md`.
+
+- Bad: "What worked best for you? Let me know in the comments."
+- Bad: "Enough procrastinating."
+- Good: "Your weirdness is your moat." (`embrace-your-weirdness`)
+
 ## Never invent a biographical premise (non-negotiable)
 
 Hooks and story beats get built **only** from facts on record — the corpus, the topic file, the `## Experience notes` of the article guideline, the research, or something Ricardo said in this conversation. A constructed premise about his life is a fabrication even when it sounds harmless and even when it makes a better opening. He will catch it, and it costs more trust than any hook is worth.
