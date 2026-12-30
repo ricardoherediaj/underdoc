@@ -208,6 +208,55 @@ class G08FrontmatterTests(unittest.TestCase):
         self.assertEqual(gate_status(check.g08_frontmatter(meta)), "PASS")
 
 
+class G09AcronymExpansionTests(unittest.TestCase):
+    def test_flags_expanded_common_acronyms(self):
+        examples = [
+            "Large Language Models (LLMs) write drafts.",
+            "Large Language Model (LLM) output.",
+            "Integrated Development Environment (IDE) setup.",
+            "Artificial Intelligence (AI) systems.",
+            "Application Programming Interface (API) calls.",
+            "Structured Query Language (SQL) queries.",
+            "Model Context Protocol (MCP) servers.",
+            "Retrieval-Augmented Generation (RAG) pipelines.",
+            "Fear of Missing Out (FOMO) drives clicks.",
+        ]
+        for body in examples:
+            with self.subTest(body=body):
+                result = check.g09_acronym_expansion(body)
+                self.assertEqual(gate_status(result), "FAIL")
+                self.assertEqual(result["id"], "G-09")
+                self.assertTrue(result["hits"])
+
+    def test_case_insensitive(self):
+        result = check.g09_acronym_expansion("large language models (llms) are common.")
+        self.assertEqual(gate_status(result), "FAIL")
+        self.assertEqual(result["hits"][0]["acronym"], "LLM")
+
+    def test_does_not_flag_niche_or_domain_acronyms(self):
+        for body in (
+            "Proceedings of the National Academy of Sciences (PNAS) published it.",
+            "Expected Goals (xG) measures shot quality.",
+            "I track Expected Goals (xG) and Expected Assists (xA).",
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(gate_status(check.g09_acronym_expansion(body)), "PASS")
+
+    def test_does_not_flag_bare_or_reversed_acronyms(self):
+        for body in (
+            "I use LLMs, RAG and MCP with an IDE and an API every day.",
+            "AI, SQL and FOMO are jargon here.",
+            "RAG (Retrieval-Augmented Generation) is the reverse order.",
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(gate_status(check.g09_acronym_expansion(body)), "PASS")
+
+    def test_reports_line_and_match(self):
+        result = check.g09_acronym_expansion("First line.\n\nWe use Large Language Models (LLMs) here.")
+        self.assertEqual(result["hits"][0]["line"], 3)
+        self.assertEqual(result["hits"][0]["match"], "Large Language Models (LLMs)")
+
+
 class RunGatesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

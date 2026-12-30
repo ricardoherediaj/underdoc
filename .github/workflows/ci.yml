@@ -66,6 +66,9 @@ jobs:
       - name: 🏅 Certification report
         run: uv run --no-sync python scripts/check_certification.py
 
+      - name: 🔒 Eval leakage
+        run: uv run --no-sync python scripts/check_eval_leakage.py
+
   # Unit tests per workspace member. Offline: no API keys, no tracing.
   tests:
     name: Tests (${{ matrix.project }})

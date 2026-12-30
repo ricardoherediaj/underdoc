@@ -25,6 +25,8 @@ fi
 
 echo "==> Feature list"
 uv run python scripts/check_feature_list.py
+echo "==> Eval leakage"
+uv run python scripts/check_eval_leakage.py
 echo "==> ruff check"
 uv run ruff check .
 echo "==> ruff format --check"

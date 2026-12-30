@@ -2,7 +2,7 @@
 """Deterministic voice gates for The Underdoc drafts.
 
 Stdlib only, no network, no LLM calls. Gates are defined in SPEC.md section 4
-and carry stable IDs (G-01..G-08) that skill rules and review records cite.
+and carry stable IDs (G-01..G-09) that skill rules and review records cite.
 
 Usage:
     python3 checks/check.py drafts/2026-08-25-mentor/03_draft.md
@@ -35,6 +35,24 @@ SERIES_OPENERS = [
     r"\bcontinuing\s+(from|where)\b",
     r"\bin\s+part\s+\d+\b",
     r"\bif\s+you\s+(read|followed)\s+(my\s+)?last\b",
+]
+
+# Common tech acronyms Ricardo's readers already know. Expanding these in prose
+# is a habit to stop (voice-terminology.md, voice-mechanics.md). Only this
+# curated list is checked, so niche/domain acronyms (PNAS, xG) never match.
+COMMON_ACRONYMS = {
+    "AI": r"Artificial\s+Intelligence",
+    "API": r"Application\s+Programming\s+Interfaces?",
+    "FOMO": r"Fear\s+of\s+Missing\s+Out",
+    "IDE": r"Integrated\s+Development\s+Environments?",
+    "LLM": r"Large\s+Language\s+Models?",
+    "MCP": r"Model\s+Context\s+Protocols?",
+    "RAG": r"Retrieval[\s\u2013-]+Augmented\s+Generation",
+    "SQL": r"Structured\s+Query\s+Language",
+}
+ACRONYM_EXPANSION_PATTERNS = [
+    (acronym, re.compile(rf"\b{expansion}\s*\(\s*{acronym}s?\s*\)", re.I))
+    for acronym, expansion in COMMON_ACRONYMS.items()
 ]
 
 
@@ -301,6 +319,28 @@ def g08_frontmatter(meta):
     return gate("G-08", "frontmatter", PASS, {"bucket": b, "status": s}, f"{b} / {s}")
 
 
+def g09_acronym_expansion(body):
+    """Flags common tech acronyms spelled out as `Full Name (ACRONYM)`.
+
+    Only the curated common list is matched, case-insensitively, so niche
+    acronyms (PNAS, xG) and bare acronyms (LLM without its expansion) pass.
+    """
+    text = prose(body)
+    hits = []
+    for acronym, rx in ACRONYM_EXPANSION_PATTERNS:
+        for m in rx.finditer(text):
+            hits.append({"acronym": acronym, "match": m.group(0), "line": line_of(text, m.start())})
+    if not hits:
+        return gate("G-09", "acronym_expansion", PASS, 0, "no common acronyms spelled out")
+    hits.sort(key=lambda h: h["line"])
+    summary = "; ".join(f"L{h['line']} '{h['match']}'" for h in hits[:5])
+    if len(hits) > 5:
+        summary += f" (+{len(hits) - 5} more)"
+    g = gate("G-09", "acronym_expansion", FAIL, len(hits), summary)
+    g["hits"] = hits
+    return g
+
+
 def run_gates(meta, body, word_terms, patterns, skip=()):
     bucket = (meta.get("bucket") or "").lower()
     gates = [
@@ -312,6 +352,7 @@ def run_gates(meta, body, word_terms, patterns, skip=()):
         g06_standalone(body),
         g07_image_slots(body, bucket),
         g08_frontmatter(meta),
+        g09_acronym_expansion(body),
     ]
     return [g for g in gates if g["id"] not in skip]
 
