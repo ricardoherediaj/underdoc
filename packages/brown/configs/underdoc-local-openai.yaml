@@ -1,0 +1,45 @@
+# Underdoc config pointing every node and tool at a local OpenAI-compatible endpoint.
+# Needs LOCAL_LLM_BASE_URL and LOCAL_LLM_MODEL in .env (see .env.sample).
+context:
+  article_guideline_loader: "markdown"
+  article_guideline_uri: "article_guideline.md"
+  research_loader: "markdown"
+  research_uri: "research.md"
+  article_loader: "markdown"
+  article_renderer: "markdown"
+  article_uri: "article.md"
+  profiles_loader: "markdown"
+  profiles_uri: "inputs/profiles/underdoc"
+  character_profile: "ricardo_heredia.md"
+  examples_loader: "markdown"
+  examples_uri: "inputs/examples/underdoc"
+memory:
+  checkpointer: "in_memory"
+num_reviews: 3
+max_reviews_per_iteration: 3
+slop_gate:
+  enabled: true
+nodes:
+  generate_media_items:
+    # Same local endpoint for Mermaid diagrams.
+    model_id: "local_openai:default"
+    model_config: {}
+    tools:
+      mermaid_diagram_generator:
+        model_id: "local_openai:default"
+        config: {}
+  write_article:
+    model_id: "local_openai:default"
+    model_config: {}
+  review_article:
+    model_id: "local_openai:default"
+    model_config: {}
+  edit_article:
+    model_id: "local_openai:default"
+    model_config: {}
+  review_selected_text:
+    model_id: "local_openai:default"
+    model_config: {}
+  edit_selected_text:
+    model_id: "local_openai:default"
+    model_config: {}

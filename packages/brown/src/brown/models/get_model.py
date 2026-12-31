@@ -23,6 +23,7 @@ MODEL_TO_REQUIRED_API_KEY = {
 
 
 OPENCODE_GO_PREFIX = "opencode_go:"
+LOCAL_OPENAI_PREFIX = "local_openai:"
 OPENCODE_GO_BASE_URL = "https://opencode.ai/zen/go/v1"
 # Go's terms ask clients to identify with their own user agent (never impersonate OpenCode).
 OPENCODE_GO_USER_AGENT = "underdoc-evals/0.1"
@@ -69,6 +70,43 @@ def _get_opencode_go_model(model: SupportedModels, config: ModelConfig) -> BaseC
     )
 
 
+def _get_local_openai_model(model: SupportedModels, config: ModelConfig) -> BaseChatModel:
+    settings = get_settings()
+    base_url = (settings.LOCAL_LLM_BASE_URL or "").strip()
+    if not base_url:
+        raise ValueError(
+            "Required environment variable `LOCAL_LLM_BASE_URL` is not set "
+            "(needed for `local_openai:` models; include the /v1 suffix)"
+        )
+    model_name = (settings.LOCAL_LLM_MODEL or "").strip()
+    if not model_name:
+        raise ValueError("Required environment variable `LOCAL_LLM_MODEL` is not set (needed for `local_openai:` models)")
+
+    api_key = "EMPTY"
+    if settings.LOCAL_LLM_API_KEY:
+        secret = settings.LOCAL_LLM_API_KEY.get_secret_value().strip()
+        if secret:
+            api_key = secret
+
+    kwargs = {k: v for k, v in config.model_dump().items() if k not in _GEMINI_ONLY_KEYS}
+    if "max_output_tokens" in kwargs:
+        kwargs["max_tokens"] = kwargs.pop("max_output_tokens")
+
+    extra_kwargs = {}
+    if settings.LOCAL_LLM_TIMEOUT is not None:
+        extra_kwargs["timeout"] = settings.LOCAL_LLM_TIMEOUT
+
+    # Plain ChatOpenAI preserves the server's native json_schema structured outputs (e.g. vLLM).
+    return ChatOpenAI(
+        model=model_name,
+        base_url=base_url,
+        api_key=api_key,
+        use_responses_api=False,
+        **extra_kwargs,
+        **kwargs,
+    )
+
+
 def get_model(model: SupportedModels, config: ModelConfig | None = None) -> BaseChatModel:
     if model == SupportedModels.FAKE_MODEL:
         if config and config.mocked_response is not None:
@@ -83,6 +121,8 @@ def get_model(model: SupportedModels, config: ModelConfig | None = None) -> Base
     config = config or DEFAULT_MODEL_CONFIGS.get(model) or ModelConfig()
     if model.value.startswith(OPENCODE_GO_PREFIX):
         return _get_opencode_go_model(model, config)
+    if model.value.startswith(LOCAL_OPENAI_PREFIX):
+        return _get_local_openai_model(model, config)
 
     model_kwargs = {
         "model": model.value,
