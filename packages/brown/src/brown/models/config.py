@@ -23,6 +23,8 @@ class SupportedModels(StrEnum):
     OPENCODE_GO_DEEPSEEK_V4_PRO = "opencode_go:deepseek-v4-pro"
     # Writer candidate: best open-weight model on the Towards AI ToneBench writing benchmark (2026-10-20).
     OPENCODE_GO_GLM_53 = "opencode_go:glm-5.3"
+    # Generic OpenAI-compatible provider (Modal vLLM, Ollama, LM Studio, ...; see get_model.py).
+    LOCAL_OPENAI_DEFAULT = "local_openai:default"
     FAKE_MODEL = "fake"
 
 
@@ -106,4 +108,6 @@ DEFAULT_MODEL_CONFIGS = {
     "opencode_go:deepseek-v4-pro": ModelConfig(temperature=0.0, max_retries=3),
     # No temperature: GLM thinking models are tuned for the provider default.
     "opencode_go:glm-5.3": ModelConfig(max_retries=3),
+    # Local OpenAI-compatible endpoint: no sampling overrides so the served model keeps its defaults.
+    "local_openai:default": ModelConfig(max_retries=3),
 }

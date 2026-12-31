@@ -51,6 +51,26 @@ class Settings(BaseSettings):
         default=None, description="The API key for OpenCode Go. Only required when an `opencode_go:` model is built."
     )
 
+    # --- Local OpenAI-compatible endpoint (optional provider) ---
+
+    LOCAL_LLM_BASE_URL: str | None = Field(
+        default=None,
+        description="Base URL for OpenAI-compatible endpoints (e.g. Modal vLLM, Ollama, LM Studio), ending in /v1.",
+    )
+    LOCAL_LLM_API_KEY: SecretStr | None = Field(
+        default=None,
+        description="Optional bearer API key for the OpenAI-compatible endpoint. Falls back to 'EMPTY' when unset.",
+    )
+    LOCAL_LLM_MODEL: str | None = Field(
+        default=None,
+        description="Served model ID for local_openai:default (as exposed by /v1/models).",
+    )
+    LOCAL_LLM_TIMEOUT: float | None = Field(
+        default=600.0,
+        gt=0,
+        description="HTTP request timeout in seconds for local_openai endpoints (accommodates serverless GPU cold starts).",
+    )
+
     # --- Opik ---
 
     OPIK_ENABLED: bool = Field(default=False, description="Whether to use Opik for monitoring and logging.")
