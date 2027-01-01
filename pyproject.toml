@@ -25,6 +25,8 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests", "evals"]
 pythonpath = ["."]
+# Block the opik pytest11 plugin so conftest.py sets OPIK_TRACK_DISABLE before opik is ever imported.
+addopts = ["-p", "no:opik"]
 
 [tool.ruff]
 line-length = 140
