@@ -23,23 +23,37 @@ nodes:
   generate_media_items:
     # Same local endpoint for Mermaid diagrams.
     model_id: "local_openai:default"
-    model_config: {}
+    model_config:
+      max_output_tokens: 1500
+      max_retries: 2
     tools:
       mermaid_diagram_generator:
         model_id: "local_openai:default"
-        config: {}
+        config:
+          max_output_tokens: 1024
+          max_retries: 2
   write_article:
     model_id: "local_openai:default"
-    model_config: {}
+    model_config:
+      max_output_tokens: 4096
+      max_retries: 2
   review_article:
     model_id: "local_openai:default"
-    model_config: {}
+    model_config:
+      max_output_tokens: 1500
+      max_retries: 2
   edit_article:
     model_id: "local_openai:default"
-    model_config: {}
+    model_config:
+      max_output_tokens: 4096
+      max_retries: 2
   review_selected_text:
     model_id: "local_openai:default"
-    model_config: {}
+    model_config:
+      max_output_tokens: 1500
+      max_retries: 2
   edit_selected_text:
     model_id: "local_openai:default"
-    model_config: {}
+    model_config:
+      max_output_tokens: 4096
+      max_retries: 2

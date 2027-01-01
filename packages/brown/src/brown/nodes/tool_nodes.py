@@ -31,10 +31,12 @@ Generate a valid Mermaid diagram based on this description:
 </description_of_the_diagram>
 
 ## Output Format
-Return ONLY the Mermaid code block in this exact format:
+Return a structured response with two fields:
+- `content`: the Mermaid code block in this exact Markdown format:
 ```mermaid
 [diagram content here]
 ```
+- `caption`: a short, clear description of the diagram.
 
 ## Diagram Types & Examples
 
@@ -222,8 +224,9 @@ graph TD
 - Avoid extremely long labels that break the visual flow
 - **Never use custom colors or styling** - stick to Mermaid's default appearance
 
-Generate a clean, professional diagram that clearly illustrates the described concept using only default Mermaid 
-styling. Remember: ALWAYS use double quotes around ALL labels and NEVER use semicolons.
+Generate a clean, professional diagram (in `content`) and a short description (in `caption`) that clearly illustrate
+the described concept using only default Mermaid styling. Remember: ALWAYS use double quotes around ALL labels and
+NEVER use semicolons.
 """
 
     def _extend_model(self, model: Runnable) -> Runnable:
