@@ -149,3 +149,36 @@ def test_local_openai_config_parses() -> None:
     assert app_config.context.profiles_uri == Path("inputs/profiles/underdoc")
     assert app_config.context.examples_uri == Path("inputs/examples/underdoc")
     assert app_config.context.character_profile == "ricardo_heredia.md"
+
+
+def test_local_openai_config_bounds_output_tokens_and_retries_and_forwards_to_chat_openai() -> None:
+    app_config = AppConfig.from_yaml(CONFIGS_DIR / "underdoc-local-openai.yaml")
+    settings = make_settings(
+        LOCAL_LLM_BASE_URL="http://localhost:8000/v1",
+        LOCAL_LLM_MODEL="served-model",
+    )
+
+    expected_node_limits = {
+        "generate_media_items": 1500,
+        "write_article": 4096,
+        "review_article": 1500,
+        "edit_article": 4096,
+        "review_selected_text": 1500,
+        "edit_selected_text": 4096,
+    }
+    assert set(app_config.nodes) == set(expected_node_limits)
+
+    for node_name, expected_tokens in expected_node_limits.items():
+        node = app_config.nodes[node_name]
+        assert node.config.max_output_tokens == expected_tokens
+        assert node.config.max_retries == 2
+        llm = build_model(settings, node.config)
+        assert llm.max_tokens == expected_tokens
+        assert llm.max_retries == 2
+
+    mermaid_tool = app_config.nodes["generate_media_items"].tools["mermaid_diagram_generator"]
+    assert mermaid_tool.config.max_output_tokens == 1024
+    assert mermaid_tool.config.max_retries == 2
+    mermaid_llm = build_model(settings, mermaid_tool.config)
+    assert mermaid_llm.max_tokens == 1024
+    assert mermaid_llm.max_retries == 2
