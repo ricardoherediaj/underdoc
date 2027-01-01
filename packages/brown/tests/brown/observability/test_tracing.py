@@ -1,5 +1,6 @@
 """Tests for Brown Opik tracing: gating, real local model metadata, flush, and graceful fallback."""
 
+import os
 from pathlib import Path
 
 from brown.config import Settings, get_settings
@@ -28,6 +29,28 @@ def test_is_configured_respects_track_disable_and_opik_enabled_false(monkeypatch
     monkeypatch.setenv("OPIK_ENABLED", "false")
     assert tracing.is_configured() is False
     assert tracing.build_handler("thread-off") is None
+
+
+def test_is_configured_respects_opik_enabled_false_from_dotenv(monkeypatch, tmp_path):
+    monkeypatch.delenv("OPIK_TRACK_DISABLE", raising=False)
+    monkeypatch.delenv("OPIK_ENABLED", raising=False)
+    monkeypatch.delenv("OPIK_API_KEY", raising=False)
+    monkeypatch.delenv("OPIK_URL_OVERRIDE", raising=False)
+    monkeypatch.delenv("OPIK_PROJECT_NAME", raising=False)
+
+    dotenv = tmp_path / ".env"
+    dotenv.write_text("OPIK_ENABLED=false\nOPIK_API_KEY=dotenv-secret\nOPIK_PROJECT_NAME=underdoc\n", encoding="utf-8")
+    dotenv_settings = Settings(_env_file=dotenv, CONFIG_FILE=Path("tests/fixtures/configs/mocked.yaml"))
+    monkeypatch.setattr(tracing, "get_settings", lambda: dotenv_settings)
+    monkeypatch.setattr(
+        tracing,
+        "_create_opik_tracer",
+        lambda **_kwargs: (_ for _ in ()).throw(AssertionError("tracer should not be created when .env sets OPIK_ENABLED=false")),
+    )
+
+    assert tracing.is_configured(dotenv_settings) is False
+    assert tracing.build_handler("thread-dotenv-off") is None
+    assert "OPIK_API_KEY" not in os.environ
 
 
 def test_build_handler_passes_tags_metadata_project_and_resolves_local_model(monkeypatch):

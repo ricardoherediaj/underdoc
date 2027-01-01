@@ -96,7 +96,7 @@ def run_eval(
 ) -> RunResult:
     """Score every sample `repeats` times. With `out_dir`, cached drafts and verdicts are reused and new ones saved."""
     if out_dir:
-        _check_manifest(out_dir, {"generator": generator_name, "judge_model": judge_model})
+        _check_manifest(out_dir, generator_name, judge_model if judges else None)
     results = []
     for repeat in range(1, repeats + 1):
         for sample in samples:
@@ -125,16 +125,21 @@ def run_eval(
     return run
 
 
-def _check_manifest(out_dir: Path, settings: dict[str, str]) -> None:
+def _check_manifest(out_dir: Path, generator: str, judge_model: str | None) -> None:
     """Refuse to resume a run with other models: its cached drafts and verdicts would be reported under the new names."""
     path = out_dir / MANIFEST_FILE
     if path.exists():
         saved = json.loads(path.read_text(encoding="utf-8"))
-        if saved != settings:
-            raise ValueError(f"{out_dir} was created with {saved}, not {settings}: use another --name or delete the folder")
+        saved_judge = saved.get("judge_model")
+        if saved.get("generator") != generator or (saved_judge is not None and judge_model is not None and saved_judge != judge_model):
+            wanted = {"generator": generator, "judge_model": judge_model}
+            raise ValueError(f"{out_dir} was created with {saved}, not {wanted}: use another --name or delete the folder")
+        if saved_judge is None and judge_model is not None:
+            saved["judge_model"] = judge_model
+            path.write_text(json.dumps(saved, indent=2), encoding="utf-8")
         return
     out_dir.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(settings, indent=2), encoding="utf-8")
+    path.write_text(json.dumps({"generator": generator, "judge_model": judge_model}, indent=2), encoding="utf-8")
 
 
 def _cached(path: Path | None, produce) -> str:
@@ -284,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
         repeats=args.repeats,
         out_dir=args.out / args.name,
         generator_name=f"brown:{args.brown_config}" if args.generator == "brown" else args.generator,
-        judge_model=f"{args.judge_model} + {WRITING_JUDGE_MODEL}",
+        judge_model=f"{args.judge_model} + {WRITING_JUDGE_MODEL}" if judge_names else NO_JUDGES,
     )
     print(f"{len(samples)} samples x {args.repeats} repeats -> {args.out / args.name / RESULT_FILE}")
     if judge_names:

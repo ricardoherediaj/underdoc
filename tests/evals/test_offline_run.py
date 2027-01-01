@@ -292,6 +292,237 @@ def test_judges_none_then_supported_facts_reuses_cached_drafts(tmp_path, monkeyp
     assert scored_drafts == [f"cached draft for {noise_post.slug}"]
 
 
+def test_judges_none_does_not_lock_judge_model_for_later_runs(tmp_path, monkeypatch):
+    """A draft-only run leaves judge_model unset in manifest.json so a later judged run can pick another --judge-model."""
+    import evals.run as eval_run
+
+    noise_post = load_dataset(noise_subset=True)[0]
+    generated: list[str] = []
+
+    class FakeBrown:
+        def __init__(self, _config, run_name=None):
+            pass
+
+        def __call__(self, s: Sample) -> str:
+            generated.append(s.slug)
+            return f"luna draft for {s.slug}"
+
+    class FakeSupportedFacts:
+        name = "supported_facts"
+        fingerprint = "fakefp123456"
+
+        def applies(self, _sample: Sample) -> bool:
+            return True
+
+        def __call__(self, _sample: Sample, _draft: str) -> JudgeVerdict:
+            return JudgeVerdict(metric="supported_facts", criteria=[CriterionScore(name="supported", score=0.8)])
+
+    monkeypatch.setattr(eval_run, "BrownGenerator", FakeBrown)
+    monkeypatch.setattr(eval_run, "build_judges", lambda names, _model: [FakeSupportedFacts()] if names else [])
+
+    # configs/underdoc-luna.yaml writes with DEFAULT_JUDGE_MODEL, so a later judged run must pass another --judge-model.
+    assert (
+        main(
+            [
+                "run",
+                "--name",
+                "luna-run",
+                "--generator",
+                "brown",
+                "--brown-config",
+                "configs/underdoc-luna.yaml",
+                "--posts",
+                noise_post.slug,
+                "--judges",
+                "none",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    assert generated == [noise_post.slug]
+    manifest = json.loads((tmp_path / "luna-run" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["judge_model"] is None
+
+    # Resuming with a non-default --judge-model reuses the cached draft and records that judge_model.
+    assert (
+        main(
+            [
+                "run",
+                "--name",
+                "luna-run",
+                "--generator",
+                "brown",
+                "--brown-config",
+                "configs/underdoc-luna.yaml",
+                "--posts",
+                noise_post.slug,
+                "--judges",
+                "supported_facts",
+                "--judge-model",
+                "opencode_go:deepseek-v4-pro",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    assert generated == [noise_post.slug]
+
+    # Once a judge model has been recorded, switching to a third --judge-model is still refused.
+    with pytest.raises(ValueError, match="deepseek-v4-pro"):
+        main(
+            [
+                "run",
+                "--name",
+                "luna-run",
+                "--generator",
+                "brown",
+                "--brown-config",
+                "configs/underdoc-luna.yaml",
+                "--posts",
+                noise_post.slug,
+                "--judges",
+                "supported_facts",
+                "--judge-model",
+                "google_genai:gemini-3.7-flash",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+
+
+def test_judges_none_resumes_existing_manifest_without_clearing_judge_model(tmp_path, monkeypatch):
+    """Resuming a pre-existing judged folder with --judges none keeps its saved judge_model and still guards mismatches."""
+    import evals.run as eval_run
+
+    post_a, post_b = load_dataset(noise_subset=True)[:2]
+    run_dir = tmp_path / "existing-run"
+    existing_manifest = {
+        "generator": "brown:configs/underdoc-local-openai.yaml",
+        "judge_model": f"{DEFAULT_JUDGE_MODEL} + {eval_run.WRITING_JUDGE_MODEL}",
+    }
+    (run_dir / "r1" / post_a.slug).mkdir(parents=True)
+    (run_dir / "manifest.json").write_text(json.dumps(existing_manifest, indent=2), encoding="utf-8")
+    (run_dir / "r1" / post_a.slug / "draft.md").write_text("existing draft a", encoding="utf-8")
+
+    generated: list[str] = []
+
+    class FakeBrown:
+        def __init__(self, _config, run_name=None):
+            pass
+
+        def __call__(self, s: Sample) -> str:
+            generated.append(s.slug)
+            return f"generated draft for {s.slug}"
+
+    scored: list[str] = []
+
+    class FakeSupportedFacts:
+        name = "supported_facts"
+        fingerprint = "fakefp123456"
+
+        def applies(self, _sample: Sample) -> bool:
+            return True
+
+        def __call__(self, s: Sample, draft: str) -> JudgeVerdict:
+            scored.append(f"{s.slug}:{draft}")
+            return JudgeVerdict(metric="supported_facts", criteria=[CriterionScore(name="supported", score=0.9)])
+
+    monkeypatch.setattr(eval_run, "BrownGenerator", FakeBrown)
+    monkeypatch.setattr(eval_run, "build_judges", lambda names, _model: [FakeSupportedFacts()] if names else [])
+
+    # 1) Generate post_b with --judges none: succeeds and preserves the saved judge_model.
+    assert (
+        main(
+            [
+                "run",
+                "--name",
+                "existing-run",
+                "--generator",
+                "brown",
+                "--brown-config",
+                "configs/underdoc-local-openai.yaml",
+                "--posts",
+                post_b.slug,
+                "--judges",
+                "none",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    assert generated == [post_b.slug]
+    assert json.loads((run_dir / "manifest.json").read_text(encoding="utf-8")) == existing_manifest
+
+    # 2) Follow up with --judges supported_facts across both posts: reuses both cached drafts.
+    assert (
+        main(
+            [
+                "run",
+                "--name",
+                "existing-run",
+                "--generator",
+                "brown",
+                "--brown-config",
+                "configs/underdoc-local-openai.yaml",
+                "--posts",
+                post_a.slug,
+                post_b.slug,
+                "--judges",
+                "supported_facts",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+        == 0
+    )
+    assert generated == [post_b.slug]
+    assert set(scored) == {f"{post_a.slug}:existing draft a", f"{post_b.slug}:generated draft for {post_b.slug}"}
+
+    # 3) Switching generator (even with --judges none) or judge_model is still rejected.
+    with pytest.raises(ValueError, match="underdoc-local-openai.yaml"):
+        main(
+            [
+                "run",
+                "--name",
+                "existing-run",
+                "--generator",
+                "brown",
+                "--brown-config",
+                "configs/underdoc-gemini.yaml",
+                "--posts",
+                post_b.slug,
+                "--judges",
+                "none",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+    with pytest.raises(ValueError, match=DEFAULT_JUDGE_MODEL):
+        main(
+            [
+                "run",
+                "--name",
+                "existing-run",
+                "--generator",
+                "brown",
+                "--brown-config",
+                "configs/underdoc-local-openai.yaml",
+                "--posts",
+                post_b.slug,
+                "--judges",
+                "supported_facts",
+                "--judge-model",
+                "opencode_go:deepseek-v4-pro",
+                "--out",
+                str(tmp_path),
+            ]
+        )
+
+
 @pytest.mark.skipif(find_spec("brown") is None, reason="needs packages/brown: uv sync --all-packages")
 def test_brown_generator_passes_opik_tracer_with_real_local_model_and_flushes(monkeypatch):
     monkeypatch.setenv("CONFIG_FILE", str(BROWN_DIR / "configs/underdoc-local-openai.yaml"))
@@ -328,7 +559,11 @@ def test_brown_generator_passes_opik_tracer_with_real_local_model_and_flushes(mo
     monkeypatch.setattr(langgraph.pregel.Pregel, "ainvoke", fake_ainvoke)
 
     generator = BrownGenerator("configs/underdoc-local-openai.yaml", run_name="gemma-jan1")
-    draft = generator(sample(slug="my-test-post"))
+    try:
+        draft = generator(sample(slug="my-test-post"))
+    finally:
+        get_settings.cache_clear()
+        get_app_config.cache_clear()
 
     assert draft == "# Traced draft\n"
     assert len(tracers) == 1
@@ -398,7 +633,11 @@ def test_brown_generator_still_generates_draft_without_opik_or_on_opik_error(mon
     get_app_config.cache_clear()
 
     generator = BrownGenerator("configs/underdoc-local-openai.yaml")
-    draft = generator(sample(slug="resilient-post"))
+    try:
+        draft = generator(sample(slug="resilient-post"))
+    finally:
+        get_settings.cache_clear()
+        get_app_config.cache_clear()
 
     assert draft == f"# Draft ({mode})\n"
     if mode in ("no_creds", "init_error"):

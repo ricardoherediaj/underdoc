@@ -21,10 +21,14 @@ def is_configured(settings: Settings | None = None) -> bool:
     """Return True when Opik is enabled and has credentials (API key or self-hosted URL) plus a project name."""
     if is_tracking_disabled():
         return False
-    if os.environ.get("OPIK_ENABLED", "").strip().lower() in _FALSY:
+    env_enabled = os.environ.get("OPIK_ENABLED", "").strip().lower()
+    if env_enabled in _FALSY:
         return False
 
     current = settings or get_settings()
+    if env_enabled not in _TRUTHY and "OPIK_ENABLED" in current.model_fields_set and not current.OPIK_ENABLED:
+        return False
+
     api_key = os.environ.get("OPIK_API_KEY") or (current.OPIK_API_KEY.get_secret_value() if current.OPIK_API_KEY else "")
     url_override = os.environ.get("OPIK_URL_OVERRIDE", "")
     project_name = os.environ.get("OPIK_PROJECT_NAME") or current.OPIK_PROJECT_NAME
