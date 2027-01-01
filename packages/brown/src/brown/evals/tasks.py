@@ -78,7 +78,7 @@ async def evaluation_task(
             configurable={
                 "thread_id": thread_id,
             },
-            callbacks=[tracer],
+            callbacks=[tracer] if tracer is not None else [],
         )
 
         try:

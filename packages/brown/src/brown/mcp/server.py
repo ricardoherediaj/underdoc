@@ -127,7 +127,7 @@ async def generate_article(dir_path: Path, ctx: Context) -> str:
             "configurable": {
                 "thread_id": thread_id,
             },
-            "callbacks": [tracer],
+            "callbacks": [tracer] if tracer is not None else [],
         }
 
         async for chunk in generate_article_workflow.astream({"dir_path": dir_path}, config=config, stream_mode=["custom", "values"]):
@@ -207,7 +207,7 @@ async def edit_article(
 
         thread_id = str(uuid.uuid4())
         tracer = tracing.build_handler(thread_id, tags=["edit"])
-        config: RunnableConfig = {"configurable": {"thread_id": thread_id}, "callbacks": [tracer]}
+        config: RunnableConfig = {"configurable": {"thread_id": thread_id}, "callbacks": [tracer] if tracer is not None else []}
 
         dir_path = Path(article_path).parent
         await ctx.info(f"Editing article from file {article_path}")
@@ -314,7 +314,7 @@ async def edit_selected_text(
 
         thread_id = str(uuid.uuid4())
         tracer = tracing.build_handler(thread_id, tags=["edit_selected_text"])
-        config: RunnableConfig = {"configurable": {"thread_id": thread_id}, "callbacks": [tracer]}
+        config: RunnableConfig = {"configurable": {"thread_id": thread_id}, "callbacks": [tracer] if tracer is not None else []}
 
         dir_path = Path(article_path).parent
         await ctx.info(f"Editing selected text from file {article_path}")
