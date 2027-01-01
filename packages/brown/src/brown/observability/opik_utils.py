@@ -5,11 +5,20 @@ from loguru import logger
 
 from brown.config import get_settings
 
+_TRUTHY = frozenset({"1", "true", "t", "yes", "y", "on"})
+
+
+def _is_tracking_disabled() -> bool:
+    return os.environ.get("OPIK_TRACK_DISABLE", "").strip().lower() in _TRUTHY
+
 
 def configure() -> None:
+    if _is_tracking_disabled():
+        return
     settings = get_settings()
-    if settings.OPIK_API_KEY and settings.OPIK_PROJECT_NAME:
-        os.environ["OPIK_PROJECT_NAME"] = settings.OPIK_PROJECT_NAME
+    project_name = (os.environ.get("OPIK_PROJECT_NAME") or settings.OPIK_PROJECT_NAME).strip()
+    if settings.OPIK_API_KEY and project_name:
+        os.environ["OPIK_PROJECT_NAME"] = project_name
 
         try:
             opik.configure(
@@ -18,7 +27,7 @@ def configure() -> None:
                 use_local=False,
                 force=True,
                 automatic_approvals=True,
-                project_name=settings.OPIK_PROJECT_NAME,
+                project_name=project_name,
             )
             logger.info("Opik configured successfully!")
         except Exception:

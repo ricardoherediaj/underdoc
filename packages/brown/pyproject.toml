@@ -62,6 +62,8 @@ known-first-party = ["src", "tests"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+# Block the opik pytest11 plugin so conftest.py sets OPIK_TRACK_DISABLE before opik is ever imported.
+addopts = ["-p", "no:opik"]
 markers = [
     "integration: end-to-end workflow tests (mocked LLMs, no network). Select with `-m integration` or skip with `-m 'not integration'`.",
 ]

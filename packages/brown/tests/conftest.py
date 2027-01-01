@@ -1,15 +1,26 @@
 """Root-level pytest configuration and shared fixtures."""
 
 import os
+import sys
 from pathlib import Path
 from typing import Any
 
-import pytest
+# Disable Opik tracking before importing Brown (which imports Opik) so local test runs never emit traces.
+_OPIK_IMPORTED_BEFORE_DISABLE = "opik" in sys.modules
+os.environ["OPIK_TRACK_DISABLE"] = "true"
 
-from brown.entities.articles import Article, ArticleExample, ArticleExamples, SelectedText
-from brown.entities.guidelines import ArticleGuideline
-from brown.entities.media_items import MediaItems
-from brown.entities.profiles import (
+import pytest  # noqa: E402
+
+
+@pytest.fixture
+def opik_imported_before_disable() -> bool:
+    """Whether `opik` was already imported before conftest set OPIK_TRACK_DISABLE."""
+    return _OPIK_IMPORTED_BEFORE_DISABLE
+
+from brown.entities.articles import Article, ArticleExample, ArticleExamples, SelectedText  # noqa: E402
+from brown.entities.guidelines import ArticleGuideline  # noqa: E402
+from brown.entities.media_items import MediaItems  # noqa: E402
+from brown.entities.profiles import (  # noqa: E402
     ArticleProfile,
     ArticleProfiles,
     CharacterProfile,
@@ -18,14 +29,14 @@ from brown.entities.profiles import (
     TerminologyProfile,
     TonalityProfile,
 )
-from brown.entities.research import Research
-from brown.entities.reviews import ArticleReviews, HumanFeedback, Review
-from brown.loaders import (
+from brown.entities.research import Research  # noqa: E402
+from brown.entities.reviews import ArticleReviews, HumanFeedback, Review  # noqa: E402
+from brown.loaders import (  # noqa: E402
     MarkdownArticleGuidelineLoader,
     MarkdownArticleProfilesLoader,
     MarkdownResearchLoader,
 )
-from brown.models import ModelConfig
+from brown.models import ModelConfig  # noqa: E402
 
 
 @pytest.fixture(autouse=True, scope="session")
