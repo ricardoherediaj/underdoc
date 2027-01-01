@@ -31,6 +31,7 @@ RESULT_FILE = "result.json"
 MANIFEST_FILE = "manifest.json"
 WRITING_JUDGES = {"supported_facts": SupportedFactsJudge, "likeness": LikenessJudge}
 ALL_JUDGES = (*BROWN_METRICS, *WRITING_JUDGES)
+NO_JUDGES = "none"
 # Shown in a comparison, but never as a win: two failed their calibration (build-log 0004) and closeness to the published post is not quality.
 REPORTED_ONLY = {"voice_adherence", "likeness", "follows_gt"}
 # A gain has to pass this many standard deviations of the difference. Chance alone does that about 2% of the time.
@@ -237,7 +238,13 @@ def main(argv: list[str] | None = None) -> int:
     run_p.add_argument("--repeats", type=int, default=1)
     run_p.add_argument("--generator", choices=["brown", "ground-truth"], default="brown")
     run_p.add_argument("--brown-config", default=DEFAULT_BROWN_CONFIG, help="Brown CONFIG_FILE, relative to packages/brown.")
-    run_p.add_argument("--judges", nargs="+", choices=ALL_JUDGES, default=list(ALL_JUDGES))
+    run_p.add_argument(
+        "--judges",
+        nargs="+",
+        choices=(*ALL_JUDGES, NO_JUDGES),
+        default=list(ALL_JUDGES),
+        help="Judges to run, or `none` to generate drafts without running any judge.",
+    )
     run_p.add_argument("--judge-model", default=DEFAULT_JUDGE_MODEL)
     run_p.add_argument("--out", type=Path, default=DEFAULT_OUT)
 
@@ -252,7 +259,14 @@ def main(argv: list[str] | None = None) -> int:
         print(format_comparison(rows))
         return 0
 
-    if args.generator == "brown" and args.judge_model in writer_models(args.brown_config):
+    if NO_JUDGES in args.judges:
+        if len(args.judges) > 1:
+            parser.error("--judges none cannot be combined with other judges")
+        judge_names: list[str] = []
+    else:
+        judge_names = args.judges
+
+    if judge_names and args.generator == "brown" and args.judge_model in writer_models(args.brown_config):
         parser.error(f"{args.judge_model} writes the drafts in {args.brown_config}: choose another --judge-model")
     samples = load_dataset(
         split=args.split, noise_subset=args.noise_subset, include_reserved=args.include_reserved, include_sealed=args.include_sealed
@@ -261,19 +275,22 @@ def main(argv: list[str] | None = None) -> int:
         if unknown := set(args.posts) - {sample.slug for sample in samples}:
             parser.error(f"not in the selected samples: {sorted(unknown)}")
         samples = [sample for sample in samples if sample.slug in args.posts]
-    generator = BrownGenerator(args.brown_config) if args.generator == "brown" else ground_truth_generator
+    generator = BrownGenerator(args.brown_config, run_name=args.name) if args.generator == "brown" else ground_truth_generator
     run = run_eval(
         args.name,
         samples,
         generator,
-        build_judges(args.judges, args.judge_model),
+        build_judges(judge_names, args.judge_model),
         repeats=args.repeats,
         out_dir=args.out / args.name,
         generator_name=f"brown:{args.brown_config}" if args.generator == "brown" else args.generator,
         judge_model=f"{args.judge_model} + {WRITING_JUDGE_MODEL}",
     )
     print(f"{len(samples)} samples x {args.repeats} repeats -> {args.out / args.name / RESULT_FILE}")
-    print(format_summary(summarize(run)))
+    if judge_names:
+        print(format_summary(summarize(run)))
+    else:
+        print("Drafts generated without judges.")
     return 0
 
 
